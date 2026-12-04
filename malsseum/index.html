@@ -448,8 +448,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .rpitem .rpdiff{ margin:6px 0; font-family:'Noto Serif KR','AppleMyungjo',serif; font-size:0.92rem; }
   .rpitem .mnote{ margin:6px 0; white-space:pre-wrap; font-size:0.88rem; }
   .rpitem .mmeta{ font-size:0.74rem; color:var(--ink-soft); }
-  .adtabs{ display:flex; gap:6px; margin-bottom:10px; }
-  .adtabs button{ flex:1; padding:9px 6px; border:1px solid var(--line); background:var(--card); color:var(--ink-soft); border-radius:16px; font-size:0.82rem; cursor:pointer; }
+  .adtabs{ display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
+  .adtabs button{ flex:1 1 28%; padding:9px 6px; border:1px solid var(--line); background:var(--card); color:var(--ink-soft); border-radius:16px; font-size:0.82rem; cursor:pointer; white-space:nowrap; }
   .adtabs button.active{ background:var(--leather); color:#F3ECD9; border-color:var(--leather); }
   .adacts{ display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:10px; }
   .adacts button{ padding:7px 12px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:0.8rem; cursor:pointer; }
@@ -466,6 +466,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .adcard input{ width:100%; padding:12px; font-size:1.2rem; letter-spacing:0.3em; text-align:center; border:1px solid var(--line); border-radius:8px; margin:12px 0 14px; }
   .adcard .row{ display:flex; gap:8px; justify-content:center; }
   .adminrow{ text-align:center; padding:0 16px calc(30px + var(--sab, 0px)); }
+  .biblecard{ background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-top:10px; }
+  .biblecard .mloc{ font-weight:600; color:var(--head); font-size:0.92rem; }
+  .biblecard .mmeta{ font-size:0.78rem; color:var(--ink-soft); margin-top:4px; line-height:1.65; }
+  .bbar{ height:10px; border-radius:5px; background:var(--paper-deep); overflow:hidden; margin:10px 0 6px; border:1px solid var(--line); }
+  .bbar > div{ height:100%; width:0%; background:linear-gradient(90deg,var(--leather),var(--gilt)); transition:width .3s; }
+  .bmsg{ font-size:0.78rem; color:var(--ink-soft); line-height:1.6; white-space:pre-wrap; word-break:break-all; }
+  .bmsg.ok{ color:var(--ok); font-weight:600; }
+  .bmsg.err{ color:var(--danger); }
   .sgitem{ background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-top:10px; }
   .sgitem .mloc{ font-weight:600; color:var(--head); font-size:0.9rem; }
   .sgitem .mnote{ margin:6px 0; white-space:pre-wrap; font-size:0.9rem; }
@@ -709,10 +717,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   <div class="mbody">
     <div class="rpnote" id="adVer" style="margin-bottom:6px;"></div>
     <div class="rpmode" id="adMode"></div>
-    <div class="adtabs"><button data-t="pending" class="active" id="adTabP">대기</button><button data-t="done" id="adTabD">처리됨</button><button data-t="users" id="adTabU">사용자별 XP</button><button data-t="suggest" id="adTabS">개선 요청</button></div>
+    <div class="adtabs"><button data-t="pending" class="active" id="adTabP">대기</button><button data-t="done" id="adTabD">처리됨</button><button data-t="users" id="adTabU">사용자별 XP</button><button data-t="suggest" id="adTabS">개선 요청</button><button data-t="bible" id="adTabB">본문 관리</button></div>
     <div id="adBody"></div>
   </div>
 </div>
+<input type="file" id="adBibleFile" accept=".json,application/json" style="display:none">
 <div id="adLogin">
   <div class="adcard">
     <h3>🔐 관리자 접속</h3>
@@ -1299,25 +1308,32 @@ document.getElementById('exportBtn').onclick = ()=>{
   toast('백업 파일을 저장했습니다.');
 };
 document.getElementById('importBtn').onclick = ()=> document.getElementById('importFile').click();
+// JSON 데이터를 이 기기의 본문에 합칩니다. (개인 기록은 각자 병합하고, 서버 업로드에는 쓰지 않아요)
+function mergeBibleImport(data){
+  let count = 0;
+  Object.keys(data || {}).forEach(book=>{
+    if(book==='__memos__'){ mergeMemos(data[book]); return; }
+    if(book==='__hl__'){ mergeHl(data[book]); return; }
+    if(book==='__progress__'){ mergeProgress(data[book]); return; }
+    if(book==='__quest__'){ mergeQuest(data[book]); return; }
+    if(book==='__me__'){ restoreMe(data[book]); return; }
+    if(!data[book] || typeof data[book] !== 'object') return;
+    if(!bible[book]) bible[book] = {};
+    Object.keys(data[book]).forEach(ch=>{
+      const v = data[book][ch];
+      if(v == null) return;
+      bible[book][ch] = typeof v === 'string' ? v : String(v);
+      count++;
+    });
+  });
+  return count;
+}
 document.getElementById('importFile').onchange = async (e)=>{
   const f = e.target.files[0];
   if(!f) return;
   try{
-    const text = await f.text();
-    const data = JSON.parse(text);
-    let count = 0;
-    Object.keys(data).forEach(book=>{
-      if(book==='__memos__'){ mergeMemos(data[book]); return; }
-      if(book==='__hl__'){ mergeHl(data[book]); return; }
-      if(book==='__progress__'){ mergeProgress(data[book]); return; }
-      if(book==='__quest__'){ mergeQuest(data[book]); return; }
-      if(book==='__me__'){ restoreMe(data[book]); return; }
-      if(!bible[book]) bible[book] = {};
-      Object.keys(data[book]).forEach(ch=>{
-        bible[book][ch] = data[book][ch];
-        count++;
-      });
-    });
+    const data = JSON.parse(await f.text());
+    const count = mergeBibleImport(data);
     saveToStorage();
     renderBookList();
     toast(`${count}개 장을 가져왔습니다.`);
@@ -2199,7 +2215,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-04 v2';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-04 v3';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
@@ -2294,6 +2310,15 @@ async function api(action, data){
   const payload = Object.assign({ action:action }, data || {});
   if(!BACKEND_URL) return localApi(action, payload);
   const ctl = new AbortController(); const timer = setTimeout(()=>ctl.abort(), 20000);
+  try{
+    const res = await fetch(BACKEND_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(payload), signal:ctl.signal });
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+async function apiLong(action, data){   // 본문 청크처럼 오래 걸리는 요청용 (최대 2분)
+  const payload = Object.assign({ action:action }, data || {});
+  if(!BACKEND_URL) return localApi(action, payload);
+  const ctl = new AbortController(); const timer = setTimeout(()=>ctl.abort(), 120000);
   try{
     const res = await fetch(BACKEND_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(payload), signal:ctl.signal });
     return await res.json();
@@ -2459,6 +2484,8 @@ function renderAdmin(){
       (r.note ? '<div class="mnote">' + escapeHtml(r.note) + '</div>' : '') + '<div class="mmeta">' + repDate(r.decidedAt || r.createdAt) + ' · ' + repStatus(r) + '</div>' +
       '<div class="adacts"><button class="revert">↩︎ 대기로 되돌리기</button><button class="del">🗑 삭제</button></div></div>'
     ).join('') : '<div class="mempty">처리한 제보가 아직 없어요.</div>';
+  } else if(adminTab === 'bible'){
+    renderAdminBible(body);
   } else if(adminTab === 'suggest'){
     renderAdminSuggest(body);
   } else {
@@ -2475,6 +2502,136 @@ function renderAdmin(){
       '<div class="rpitem"><div class="mloc">' + escapeHtml(o.nick) + '</div><div class="mmeta">제보 ' + o.all + '건 · 승인 ' + o.ok + '건 · 대기 ' + o.pend + '건</div><div class="rpdiff">+' + o.xp + ' XP</div></div>'
     ).join('') : '<div class="mempty">아직 제보한 사람이 없어요.</div>';
   }
+}
+// ----- 관리자: 본문 관리(사이트 본문 배포) -----
+let bibleMetaCache = null, bibleMetaBusy = false, bibleMetaTried = false, bibleUploadBusy = false;
+let bibleProg = { pct:0, msg:'', kind:'' };
+function fmtBytes(n){ n = Number(n) || 0; return n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? Math.round(n / 1024) + ' KB' : n + ' B'; }
+function fmtWhen(s){ const d = new Date(s); return isNaN(d.getTime()) ? '' : d.toLocaleString('ko-KR'); }
+async function loadBibleMeta(force){
+  if(bibleMetaBusy) return;
+  bibleMetaBusy = true;
+  try{
+    const r = await apiLong('bibleMeta', {});
+    if(r && r.ok) bibleMetaCache = r;
+  }catch(e){}
+  finally{
+    bibleMetaBusy = false; bibleMetaTried = true;
+    if(adOpen && adminTab === 'bible') renderAdmin();
+  }
+}
+function renderAdminBible(body){
+  const m = bibleMetaCache;
+  let srv;
+  if(!m) srv = '<div class="mloc">서버 상태 확인 중…</div>';
+  else if(m.version) srv = '<div class="mloc">✅ 서버에 본문이 반영되어 있어요</div><div class="mmeta">버전 ' + escapeHtml(String(m.version)) + ' · 청크 ' + (m.chunks || 0) + '개<br>' + (m.chapters || 0).toLocaleString() + '장 · ' + fmtBytes(m.bytes) + '<br>반영 시각 ' + escapeHtml(fmtWhen(m.updatedAt)) + '</div>';
+  else srv = '<div class="mloc">아직 서버에 본문이 없어요</div><div class="mmeta">아래에서 JSON 파일을 가져오면 이 사이트에 접속하는 모든 사람이 같은 본문을 보게 됩니다.</div>';
+  const dis = bibleUploadBusy ? ' disabled' : '';
+  body.innerHTML =
+    '<div class="biblecard">' + srv + '</div>' +
+    '<div class="biblecard"><div class="mloc">📚 이 기기: ' + totalLoaded().toLocaleString() + ' / ' + TOTAL_CHAPTERS + '장 등록됨</div>' +
+    '<div class="mmeta">JSON 파일을 고르면 이 기기에 먼저 반영한 뒤, 성경 본문만 서버에 나누어 올려 모든 사용자에게 배포해요. 노트·형광펜·읽기 진도 같은 개인 기록은 서버에 올라가지 않아요.</div>' +
+    '<div class="adacts" style="margin-top:10px;"><button id="adBiblePick"' + dis + '>📥 사이트 본문 가져오기 (JSON)</button><button id="adBibleRefresh"' + dis + '>🔄 서버 상태 새로고침</button></div>' +
+    '<div class="adacts" style="margin-top:6px;"><button id="adBibleClear"' + dis + '>🗑 서버 본문 비우기</button></div>' +
+    '</div>' +
+    '<div class="biblecard"><div class="bbar"><div id="adBibleBar"></div></div><div class="bmsg' + (bibleProg.kind ? ' ' + bibleProg.kind : '') + '" id="adBibleMsg">' + escapeHtml(bibleProg.msg || '진행 상황이 여기에 표시돼요.') + '</div></div>';
+  const bar = document.getElementById('adBibleBar');
+  if(bar) bar.style.width = (bibleProg.pct || 0) + '%';
+  if(!bibleMetaCache && !bibleMetaBusy && !bibleMetaTried) loadBibleMeta(false);
+}
+function setBibleProg(pct, msg, kind){
+  bibleProg = { pct: Math.max(0, Math.min(100, Number(pct) || 0)), msg: msg || '', kind: kind || '' };
+  const bar = document.getElementById('adBibleBar'), el = document.getElementById('adBibleMsg');
+  if(bar) bar.style.width = bibleProg.pct + '%';
+  if(el){ el.textContent = bibleProg.msg; el.className = 'bmsg' + (bibleProg.kind ? ' ' + bibleProg.kind : ''); }
+}
+function splitChunks(s, size){
+  const out = [];
+  let i = 0;
+  while(i < s.length){
+    let end = Math.min(i + size, s.length);
+    if(end < s.length){ const c = s.charCodeAt(end - 1); if(c >= 0xD800 && c <= 0xDBFF) end--; }   // 서러게이트 짝이 갈라지지 않게
+    out.push(s.slice(i, end));
+    i = end;
+  }
+  return out;
+}
+async function uploadBibleToServer(file){
+  if(!BACKEND_URL){ toast('서버가 연결되어 있지 않아 사이트에 배포할 수 없어요.'); return; }
+  if(bibleUploadBusy) return;
+  bibleUploadBusy = true; renderAdmin();
+  let step = '파일 읽기';
+  try{
+    setBibleProg(2, '📖 JSON 파일을 읽는 중…');
+    let data;
+    try{ data = JSON.parse(await file.text()); }
+    catch(e){ throw new Error('JSON 형식을 확인하세요.'); }
+    step = '이 기기에 반영';
+    const n = mergeBibleImport(data);
+    if(!n) throw new Error('성경 본문(책·장)을 찾지 못했어요. 말씀서고에서 내보낸 JSON 파일인지 확인해 주세요.');
+    saveToStorage(); renderBookList();
+    setBibleProg(8, '이 기기에 ' + n.toLocaleString() + '장을 반영했어요. 서버에 올릴 본문을 준비하는 중…');
+    const bibleOnly = {};
+    let chapters = 0;
+    BOOKS.forEach(([b])=>{
+      const src = bible[b];
+      if(!src) return;
+      const o = {};
+      Object.keys(src).forEach(ch=>{ if(typeof src[ch] === 'string'){ o[ch] = src[ch]; chapters++; } });
+      if(Object.keys(o).length) bibleOnly[b] = o;
+    });
+    if(!chapters) throw new Error('서버에 올릴 본문이 없어요.');
+    const json = JSON.stringify(bibleOnly);
+    const chunks = splitChunks(json, 35000);
+    const version = 'v' + Date.now().toString(36) + '-' + chapters + '-' + json.length;
+    setBibleProg(12, '서버 저장 공간을 준비하는 중… (청크 ' + chunks.length + '개 · ' + fmtBytes(json.length) + ')');
+    step = '서버 초기화';
+    let r = await apiLong('adminBibleBegin', { pw:adminPw });
+    if(!r || !r.ok) throw new Error('서버 초기화에 실패했어요 (' + ((r && r.error) || '연결 오류') + ')');
+    step = '본문 업로드';
+    const batch = 8;
+    for(let i = 0; i < chunks.length; i += batch){
+      const items = [];
+      for(let k = i; k < Math.min(i + batch, chunks.length); k++) items.push({ idx:k, data:chunks[k] });
+      let ok = false, lastErr = '';
+      for(let attempt = 1; attempt <= 3 && !ok; attempt++){
+        try{
+          const rr = await apiLong('adminBibleChunk', { pw:adminPw, items:items });
+          if(rr && rr.ok) ok = true; else lastErr = (rr && rr.error) || 'error';
+        }catch(e){ lastErr = (e && e.message) || 'network'; }
+        if(!ok && attempt < 3) await new Promise(res=>setTimeout(res, 1200));
+      }
+      if(!ok) throw new Error('본문 업로드에 실패했어요 (' + lastErr + ') — 다시 시도해 주세요.');
+      const done = Math.min(i + batch, chunks.length);
+      setBibleProg(12 + Math.round(done / chunks.length * 78), '서버에 올리는 중... (' + done + '/' + chunks.length + ')');
+    }
+    step = '사이트 반영';
+    setBibleProg(93, '사이트에 반영하는 중…');
+    r = await apiLong('adminBibleCommit', { pw:adminPw, version:version, chunks:chunks.length, chapters:chapters, bytes:json.length });
+    if(!r || !r.ok) throw new Error('반영 확정에 실패했어요 (' + ((r && r.error) || '연결 오류') + ')');
+    bibleServerVersion = version; lsSet('bibleServerVersion', version);
+    bibleMetaCache = { ok:true, version:version, chunks:chunks.length, chapters:chapters, bytes:json.length, updatedAt:new Date().toISOString() };
+    try{ syncPatches(); }catch(e){}
+    setBibleProg(100, '사이트 본문 반영 완료! 이제 다른 사용자도 이 본문을 볼 수 있어요. (' + chapters.toLocaleString() + '장 · ' + fmtBytes(json.length) + ')', 'ok');
+    toast('사이트 본문을 반영했어요. 이제 모든 사용자가 같은 본문을 봐요.');
+  }catch(err){
+    const msg = (err && err.message) ? err.message : '가져오기에 실패했어요.';
+    setBibleProg(bibleProg.pct, msg + ' (' + step + ' 단계)', 'err');
+    toast('본문 배포 실패: ' + msg);
+  }finally{
+    bibleUploadBusy = false;
+    renderAdmin();
+  }
+}
+async function clearServerBible(){
+  try{
+    const r = await apiLong('adminBibleClear', { pw:adminPw });
+    if(!r || !r.ok){ toast(errMsg(r && r.error)); return; }
+    bibleMetaCache = { ok:true, version:'', chunks:0, chapters:0, bytes:0, updatedAt:'' };
+    bibleServerVersion = ''; lsSet('bibleServerVersion', '');
+    setBibleProg(0, '서버 본문을 비웠어요. 이제 방문자에게 새 본문이 배포되지 않아요.', '');
+    renderAdmin(); toast('서버 본문을 비웠어요.');
+  }catch(e){ toast('서버에 연결할 수 없어요.'); }
 }
 async function adminDecide(id, status, xp, reason, apply){
   try{
@@ -2514,7 +2671,24 @@ document.getElementById('adBody').addEventListener('click', e=>{
     adminDelete(id);
   }
 });
-document.querySelectorAll('.adtabs button').forEach(b=>{ b.onclick = ()=>{ adminTab = b.dataset.t; renderAdmin(); if(adminTab === 'suggest') loadAdminSuggest(); }; });
+document.querySelectorAll('.adtabs button').forEach(b=>{ b.onclick = ()=>{ adminTab = b.dataset.t; renderAdmin(); if(adminTab === 'suggest') loadAdminSuggest(); if(adminTab === 'bible') loadBibleMeta(false); }; });
+document.getElementById('adBody').addEventListener('click', e=>{
+  const b = e.target.closest('button'); if(!b || !b.id) return;
+  if(b.id === 'adBiblePick'){ document.getElementById('adBibleFile').click(); return; }
+  if(b.id === 'adBibleRefresh'){ loadBibleMeta(true); return; }
+  if(b.id === 'adBibleClear'){
+    if(!b.classList.contains('confirm')){
+      b.classList.add('confirm'); b.textContent = '한 번 더 누르면 서버 본문을 지워요';
+      setTimeout(()=>{ if(b.isConnected){ b.classList.remove('confirm'); b.textContent = '🗑 서버 본문 비우기'; } }, 3000);
+      return;
+    }
+    clearServerBible(); return;
+  }
+});
+document.getElementById('adBibleFile').onchange = e=>{
+  const f = e.target.files[0]; e.target.value = '';
+  if(f) uploadBibleToServer(f);
+};
 document.getElementById('repOpenBtn').onclick = ()=> openReport();
 document.getElementById('rrep').onclick = ()=> openReport({ book:currentBook, chapter:currentChapter });
 document.getElementById('qRepBtn').onclick = ()=> openReport();
@@ -2615,8 +2789,53 @@ async function syncPatches(){
 }
 applyPatches(true);
 setTimeout(syncPatches, 600);
-setInterval(()=>{ if(!document.hidden){ syncPatches(); syncMine(true); } }, 120000);   // 열어 둔 동안 2분마다 새 소식 확인(앱을 다시 열 때도 확인)
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ syncPatches(); syncMine(true); } });
+setInterval(()=>{ if(!document.hidden){ syncPatches(); syncMine(true); syncServerBible(false); } }, 120000);   // 열어 둔 동안 2분마다 새 소식 확인(앱을 다시 열 때도 확인)
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ syncPatches(); syncMine(true); syncServerBible(false); } });
+
+// ---------- 모든 방문자: 서버에 반영된 본문 자동으로 받아 오기 ----------
+// 관리자가 [본문 관리]에서 본문을 올리면 bibleVersion 이 바뀌므로, 각자 브라우저는
+// 처음 접속할 때(또는 버전이 바뀐 뒤) 청크를 받아 이 기기의 본문에 채워 넣습니다.
+let bibleServerVersion = lsGet('bibleServerVersion', '');
+let bibleSyncBusy = false;
+async function syncServerBible(force){
+  if(!BACKEND_URL || bibleSyncBusy) return;
+  bibleSyncBusy = true;
+  const localBefore = totalLoaded();
+  try{
+    const meta = await apiLong('bibleMeta', {});
+    if(!meta || !meta.ok || !meta.version || !(meta.chunks > 0)) return;
+    if(!force && meta.version === bibleServerVersion && localBefore > 0) return;   // 이미 같은 본문을 가지고 있음
+    if(localBefore === 0 && !readerOpen) toast('서버에 올라온 본문을 받는 중이에요…');
+    const total = meta.chunks;
+    let got = 0, all = '';
+    while(got < total){
+      const r = await apiLong('bibleChunk', { start:got, count:Math.min(15, total - got) });
+      if(!r || !r.ok || !Array.isArray(r.chunks) || !r.chunks.length) return;
+      all += r.chunks.join('');
+      got += r.chunks.length;
+    }
+    let data;
+    try{ data = JSON.parse(all); }catch(e){ console.warn('서버 본문 형식이 올바르지 않아요.'); return; }
+    let n = 0;
+    BOOKS.forEach(([b])=>{
+      const src = data[b];
+      if(!src || typeof src !== 'object') return;
+      if(!bible[b]) bible[b] = {};
+      Object.keys(src).forEach(ch=>{ if(typeof src[ch] === 'string'){ bible[b][ch] = src[ch]; n++; } });
+    });
+    if(!n) return;
+    bibleServerVersion = meta.version; lsSet('bibleServerVersion', bibleServerVersion);
+    saveToStorage();
+    renderBookList();
+    try{ await syncPatches(); }catch(e){}
+    toast('서버에 올라온 본문 ' + n.toLocaleString() + '장을 받았어요.');
+  }catch(e){
+    console.warn('서버 본문 동기화 실패', e);
+  }finally{
+    bibleSyncBusy = false;
+  }
+}
+setTimeout(()=>syncServerBible(false), 1800);
 
 // ---------- 본문에서 글을 선택해 직접 고쳐서 제보 ----------
 document.getElementById('hlfix').onclick = ()=>{
