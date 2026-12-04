@@ -306,6 +306,14 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .mitem .macts button{ padding:6px 12px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:0.78rem; cursor:pointer; }
   .mitem .macts button.del.confirm{ background:var(--danger); color:#fff; border-color:var(--danger); }
   .mempty{ text-align:center; color:var(--ink-soft); padding:28px 10px; font-size:0.88rem; }
+  .msearch{ position:relative; display:flex; align-items:center; margin-top:14px; }
+  .msearch .mag{ position:absolute; left:12px; font-size:0.85rem; opacity:0.75; pointer-events:none; }
+  .msearch input{ width:100%; padding:11px 40px 11px 36px; border:1px solid var(--line); border-radius:22px; font-size:0.9rem; font-family:inherit; background:var(--card); color:var(--ink); -webkit-appearance:none; appearance:none; }
+  .msearch input:focus{ outline:none; border-color:var(--gilt); box-shadow:0 0 0 2px var(--gilt-soft); }
+  .msearch input::-webkit-search-cancel-button{ -webkit-appearance:none; display:none; }
+  .msearch button{ position:absolute; right:7px; width:26px; height:26px; border-radius:50%; border:none; background:var(--paper-deep); color:var(--ink-soft); font-size:0.8rem; line-height:1; cursor:pointer; display:none; align-items:center; justify-content:center; }
+  .msearch button.show{ display:flex; }
+  .mitem mark{ background:#FFE45E; color:#2B2521; border-radius:2px; padding:0 1px; }
   #rtxt{ -webkit-tap-highlight-color: transparent; }
   #rtxt .w{ border-radius:3px; cursor:pointer; padding:1px 2px; margin:0 -2px; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
   #rtxt .w[data-c]{ color:#2B2521; }
@@ -675,6 +683,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <div class="mpreview" id="memoPreview"></div>
       <textarea id="memoNote" rows="3" placeholder="내용을 적어주세요 (예: 묵상, 확인할 부분)"></textarea>
       <div class="mbtnrow"><button class="btn" id="memoAdd">노트 추가</button><button class="btn ghost" id="memoCancel" style="display:none;">수정 취소</button></div>
+    </div>
+    <div class="msearch">
+      <span class="mag" aria-hidden="true">🔍</span>
+      <input type="search" id="memoSearch" placeholder="노트 검색 (제목·내용·책·장·절)" autocomplete="off" enterkeyhint="search" aria-label="노트 검색">
+      <button type="button" id="memoSearchClear" title="검색어 지우기" aria-label="검색어 지우기">✕</button>
     </div>
     <div class="mhead" id="memoHead"></div>
     <div id="memoList"></div>
@@ -1283,6 +1296,8 @@ document.getElementById('downloadAppBtn').onclick = ()=>{
     if(uz) uz.style.display = 'none';
     const search = clone.querySelector('#searchInput');
     if(search) search.setAttribute('value','');
+    const msearch = clone.querySelector('#memoSearch');
+    if(msearch) msearch.setAttribute('value','');
     const htmlStr = '<!DOCTYPE html>\n' + clone.outerHTML;
     const blob = new Blob([htmlStr], {type:'text/html'});
     const url = URL.createObjectURL(blob);
@@ -1422,21 +1437,73 @@ function updateMemoPreview(){
   const t = verseText(book, ch, v);
   el.textContent = t ? (v + '절 본문: ' + (t.length > 90 ? t.slice(0,90) + '…' : t)) : '';
 }
+// ---------- 노트 단어 검색 ----------
+let memoQuery = '';
+function memoNorm(s){ return String(s==null ? '' : s).toLowerCase().replace(/\s+/g,''); }
+function memoSearchTokens(){ return memoQuery.trim().toLowerCase().split(/\s+/).filter(Boolean); }
+function memoHaystack(m){
+  return memoNorm([
+    m.title || '', m.book || '', m.chapter || '', unitOf2(m.book),
+    m.verse || '', m.verse ? (m.verse + '절') : '', locLabel(m), m.note || ''
+  ].join('  '));
+}
+function memoMatch(m, tokens){
+  if(!tokens.length) return true;
+  const hay = memoHaystack(m);
+  return tokens.every(t=>hay.indexOf(memoNorm(t)) !== -1);
+}
+function memoHighlight(s){
+  const raw = String(s==null ? '' : s);
+  const tokens = memoSearchTokens();
+  if(!tokens.length) return escapeHtml(raw);
+  const lower = raw.toLowerCase();
+  const ranges = [];
+  tokens.forEach(t=>{
+    let from = 0, i;
+    while((i = lower.indexOf(t, from)) !== -1){ ranges.push([i, i + t.length]); from = i + t.length; }
+  });
+  if(!ranges.length) return escapeHtml(raw);
+  ranges.sort((a,b)=>a[0]-b[0]);
+  const merged = [];
+  ranges.forEach(r=>{
+    const last = merged[merged.length-1];
+    if(last && r[0] <= last[1]) last[1] = Math.max(last[1], r[1]);
+    else merged.push([r[0], r[1]]);
+  });
+  let out = '', pos = 0;
+  merged.forEach(r=>{
+    out += escapeHtml(raw.slice(pos, r[0])) + '<mark>' + escapeHtml(raw.slice(r[0], r[1])) + '</mark>';
+    pos = r[1];
+  });
+  return out + escapeHtml(raw.slice(pos));
+}
 function renderMemoList(){
   const list = document.getElementById('memoList');
-  const sorted = memos.slice().sort((a,b)=>{
+  const head = document.getElementById('memoHead');
+  const q = memoQuery.trim();
+  const tokens = memoSearchTokens();
+  const sorted = memos.filter(m=>memoMatch(m, tokens)).sort((a,b)=>{
     const ai = BOOKS.findIndex(x=>x[0]===a.book), bi = BOOKS.findIndex(x=>x[0]===b.book);
     return (ai-bi) || (a.chapter-b.chapter) || ((a.verse||0)-(b.verse||0)) || (a.ts-b.ts);
   });
-  document.getElementById('memoHead').textContent = '저장된 노트 (' + sorted.length + ')';
-  if(sorted.length===0){ list.innerHTML = '<div class="mempty">아직 남긴 노트가 없어요.</div>'; return; }
+  if(tokens.length) head.textContent = '검색 결과 ' + sorted.length + '개 · 전체 노트 ' + memos.length + '개';
+  else head.textContent = '저장된 노트 (' + memos.length + ')';
+  if(memos.length===0){ list.innerHTML = '<div class="mempty">아직 남긴 노트가 없어요.</div>'; return; }
+  if(sorted.length===0){
+    list.innerHTML = '<div class="mempty">‘' + escapeHtml(q) + '’ 검색 결과가 없어요.<br><span style="font-size:0.8rem;">다른 낱말로 찾아보거나 검색어를 지워 보세요.</span></div>';
+    return;
+  }
   list.innerHTML = sorted.map(m=>
-    '<div class="mitem' + (m.id === memoEditId ? ' editing' : '') + '"><div class="mloc">' + escapeHtml(locLabel(m)) + '</div>' +
-    '<div class="mnote">' + escapeHtml(m.note) + '</div>' +
+    '<div class="mitem' + (m.id === memoEditId ? ' editing' : '') + '"><div class="mloc">' + memoHighlight(locLabel(m)) + '</div>' +
+    '<div class="mnote">' + memoHighlight(m.note) + '</div>' +
     '<div class="mmeta">' + new Date(m.ts).toLocaleDateString('ko-KR') + (m.edited ? ' · 수정됨 ' + new Date(m.edited).toLocaleDateString('ko-KR') : '') + '</div>' +
     '<div class="macts"><button class="view" data-id="' + escapeHtml(m.id) + '">본문 보기</button><button class="edit" data-id="' + escapeHtml(m.id) + '">✏️ 수정</button><button class="rep" data-id="' + escapeHtml(m.id) + '">📮 제보</button>' +
     '<button class="del" data-id="' + escapeHtml(m.id) + '">삭제</button></div></div>'
   ).join('');
+}
+function ensureMemoVisible(m){
+  if(memoQuery.trim() && !memoMatch(m, memoSearchTokens())) setMemoQuery('');
+  else renderMemoList();
 }
 function openMemo(pre){
   const bookSel = document.getElementById('memoBook');
@@ -1487,6 +1554,26 @@ document.getElementById('memoCancel').onclick = ()=>{ endMemoEdit(); toast('수�
 document.getElementById('memoOpenBtn').onclick = ()=> openMemo();
 document.getElementById('rmemo').onclick = ()=> openMemo({ book: currentBook, chapter: currentChapter });
 document.getElementById('memoClose').onclick = closeMemo;
+const memoSearchEl = document.getElementById('memoSearch');
+const memoSearchClear = document.getElementById('memoSearchClear');
+function syncMemoSearchUI(){ if(memoSearchClear) memoSearchClear.classList.toggle('show', !!memoQuery); }
+function setMemoQuery(v){
+  memoQuery = v || '';
+  if(memoSearchEl) memoSearchEl.value = memoQuery;
+  syncMemoSearchUI();
+  renderMemoList();
+}
+memoSearchEl.addEventListener('input', ()=>{
+  memoQuery = memoSearchEl.value;
+  syncMemoSearchUI();
+  renderMemoList();
+});
+memoSearchEl.addEventListener('search', ()=>{   // 모바일 키보드의 검색/지우기 처리
+  memoQuery = memoSearchEl.value;
+  syncMemoSearchUI();
+  renderMemoList();
+});
+memoSearchClear.onclick = ()=>{ setMemoQuery(''); try{ memoSearchEl.focus(); }catch(e){} };
 document.getElementById('memoBook').onchange = ()=>{ fillMemoChapters(document.getElementById('memoBook').value, 1); updateMemoPreview(); };
 document.getElementById('memoChapter').onchange = updateMemoPreview;
 document.getElementById('memoVerse').oninput = updateMemoPreview;
@@ -1501,15 +1588,17 @@ document.getElementById('memoAdd').onclick = ()=>{
     if(em){ em.book = book; em.chapter = chapter; em.verse = verse; em.note = note; em.edited = Date.now(); }
     persistMemos();
     endMemoEdit();
+    if(em) ensureMemoVisible(em);
     toast('노트를 수정했어요.');
     return;
   }
-  memos.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), book, chapter, verse, note, ts: Date.now() });
+  const created = { id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), book, chapter, verse, note, ts: Date.now() };
+  memos.push(created);
   persistMemos();
   document.getElementById('memoNote').value = '';
   document.getElementById('memoVerse').value = '';
   document.getElementById('memoPreview').textContent = '';
-  renderMemoList();
+  ensureMemoVisible(created);
   toast('노트를 남겼어요.');
 };
 document.getElementById('memoList').addEventListener('click', e=>{
@@ -1532,7 +1621,11 @@ document.getElementById('memoList').addEventListener('click', e=>{
     persistMemos(); renderMemoList(); toast('노트를 삭제했어요.');
   }
 });
-document.addEventListener('keydown', e=>{ if(memoOpen && e.key==='Escape') closeMemo(); });
+document.addEventListener('keydown', e=>{
+  if(!memoOpen || e.key !== 'Escape') return;
+  if(document.activeElement === memoSearchEl && memoSearchEl.value){ setMemoQuery(''); e.preventDefault(); return; }
+  closeMemo();
+});
 try{ const r = localStorage.getItem('bibleAppMemos'); if(r) memos = JSON.parse(r) || []; }catch(e){}
 renderMemoBadge();
 try{ idbGetKey('memos').then(a=>{ mergeMemos(a); }).catch(()=>{}); }catch(e){}
@@ -2215,7 +2308,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-04 v3';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-04 v4';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
