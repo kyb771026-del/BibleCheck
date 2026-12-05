@@ -499,6 +499,54 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     transition: opacity .25s;
   }
   .toast.show{ opacity:1; }
+
+  /* ===== v5 · 누적 읽기 기록 (모바일 이중 저장) ===== */
+  .rstats{ display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:12px; }
+  .rstat{ background:var(--paper-deep); border:1px solid var(--line); border-radius:8px; padding:10px 12px; min-width:0; }
+  .rstat b{ display:block; font-family:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',serif; font-size:1.12rem; line-height:1.3; color:var(--head); word-break:break-word; }
+  .rstat span{ display:block; font-size:0.72rem; color:var(--ink-soft); margin-top:3px; line-height:1.4; }
+  .rstat span small{ display:block; font-size:0.66rem; opacity:0.9; }
+  .rsave{ margin-top:12px; font-size:0.76rem; color:var(--ink-soft); line-height:1.65; }
+  .rsave strong{ color:var(--ok); }
+  .rsavebtns{ display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  @media (min-width:600px){ .rstats{ grid-template-columns:repeat(4,1fr); } }
+  .loglist{ margin-top:10px; }
+  .logday{ border-bottom:1px solid var(--line); }
+  .logday:last-child{ border-bottom:none; }
+  .logday summary{ display:flex; align-items:center; gap:8px; padding:9px 2px; font-size:0.84rem; cursor:pointer; list-style:none; }
+  .logday summary::-webkit-details-marker{ display:none; }
+  .logday summary::before{ content:'▸'; color:var(--ink-soft); font-size:0.7rem; }
+  .logday[open] summary::before{ content:'▾'; }
+  .logday .ld{ flex:1; font-weight:600; }
+  .logday .lc{ font-size:0.76rem; color:var(--ink-soft); }
+  .logday .lb{ padding:0 2px 10px 18px; font-size:0.8rem; color:var(--ink-soft); line-height:1.75; }
+  .logday .lb .lbook{ color:var(--ink); }
+  .ldtoday{ margin-left:5px; font-size:0.68rem; font-weight:700; color:#fff; background:var(--ok); border-radius:8px; padding:1px 5px; vertical-align:1px; }
+  .csub{ font-size:0.78rem; color:var(--ink-soft); }
+  .cbybook{ margin-top:8px; font-size:0.8rem; color:var(--ink-soft); line-height:1.8; }
+  .resetpanel{ display:none; margin-top:12px; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .resetpanel.show{ display:block; }
+  .resetopt{ display:flex; align-items:center; gap:10px; padding:12px; background:var(--paper-deep); border-bottom:1px solid var(--line); }
+  .resetopt:last-child{ border-bottom:none; }
+  .resetopt > div{ flex:1; min-width:0; }
+  .resetopt strong{ display:block; font-size:0.86rem; }
+  .resetopt small{ display:block; margin-top:3px; font-size:0.72rem; color:var(--ink-soft); line-height:1.55; }
+  .resetopt .btn{ flex:none; }
+  .resetopt .btn.danger, .cmabtns .btn.danger{ background:var(--danger); border-color:var(--danger); color:#fff; }
+  .cmmode{ display:flex; gap:4px; margin-top:12px; padding:4px; background:var(--paper-deep); border-radius:22px; }
+  .cmmode button{ flex:1; padding:9px 6px; border:none; border-radius:18px; background:transparent; color:var(--ink-soft); font-size:0.82rem; font-weight:600; cursor:pointer; }
+  .cmmode button.active{ background:var(--leather); color:#F3ECD9; }
+  .cchaps button{ position:relative; }
+  .cchaps button.today{ box-shadow:inset 0 -3px 0 var(--ok); }
+  .cchaps button.sel{ outline:3px solid var(--gilt); outline-offset:1px; }
+  .cchaps .cbadge{ position:absolute; top:-5px; right:-4px; padding:2px 4px; border-radius:8px; background:var(--gilt); color:#2B2521; font-size:0.6rem; font-weight:700; line-height:1; }
+  .cmaction{ margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+  .cmaction[hidden]{ display:none; }
+  .cmatitle{ margin-bottom:8px; font-size:0.84rem; line-height:1.6; }
+  .cmatitle small{ color:var(--ink-soft); }
+  .cmabtns{ display:flex; gap:6px; flex-wrap:wrap; }
+  .cmabtns .btn{ flex:1 1 auto; }
+  .rcheckwrap{ display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
 </style>
 </head>
 <body>
@@ -526,6 +574,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <div class="qcombo" id="qRepLine" style="margin-top:6px;"></div>
     <div style="margin-top:10px;"><button class="btn ghost small" id="qRepBtn">📮 오타 제보하고 경험치 받기</button></div>
   </div>
+  <div class="ccard" id="readStatsCard">
+    <h2>📊 나의 읽기 기록</h2>
+    <div class="rstats">
+      <div class="rstat"><b id="rsTotal">0</b><span>총 누적 읽은 장<small>다시 읽기 포함</small></span></div>
+      <div class="rstat"><b id="rsToday">0</b><span>오늘 읽은 장<small id="rsTodayNote">오늘 기록 없음</small></span></div>
+      <div class="rstat"><b id="rsDays">0</b><span>누적 읽기 일수<small>기록이 있는 날</small></span></div>
+      <div class="rstat"><b id="rsRound">0 / 1,189</b><span>현재 회독 진도<small id="rsRoundNote">0.0%</small></span></div>
+    </div>
+    <div class="rsave">📱 <strong>이 기기(모바일)에 자동 누적 저장</strong> 중이에요. 휴대폰을 바꾸거나 브라우저 기록을 지우면 함께 사라지니, 가끔 백업해 두세요.</div>
+    <div class="rsavebtns">
+      <button class="btn ghost small" id="rsBackup">💾 지금 백업하기</button>
+      <button class="btn ghost small" id="rsRestore">📥 백업 복원하기</button>
+    </div>
+  </div>
   <div class="ccard">
     <h2>📢 현재 미션</h2>
     <div class="qperiod" id="qPeriod"></div>
@@ -550,7 +612,22 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <div class="cresult" id="chResult">조회 결과가 여기에 표시됩니다.</div>
   </div>
   <div class="ccard">
-    <div class="chead"><h2>📖 성경 읽기 진도</h2><button class="btn ghost small" id="chReset">초기화</button></div>
+    <div class="chead"><h2>📅 날짜별 누적 읽기 기록</h2><span class="cmhint" id="logSum" style="margin:0;"></span></div>
+    <div class="loglist" id="chLogList"></div>
+    <button class="btn ghost small" id="chLogMore" style="display:none; margin-top:10px;">더보기</button>
+  </div>
+  <div class="ccard">
+    <div class="chead"><h2>📖 성경 읽기 진도</h2><button class="btn ghost small" id="chReset">↺ 초기화</button></div>
+    <div class="resetpanel" id="chResetPanel">
+      <div class="resetopt">
+        <div><strong>🔄 새 회독 시작</strong><small>누적 기록(총 읽은 장·날짜별 기록)은 그대로 두고, 지금 회독 체크판만 비워 1장부터 다시 시작해요.</small></div>
+        <button class="btn ghost small" id="chNewRound">새 회독 시작</button>
+      </div>
+      <div class="resetopt">
+        <div><strong>🗑 전체 기록 완전 삭제</strong><small>현재 진도와 누적 읽기 기록까지 이 기기에서 모두 지워요. 되돌릴 수 없어요.</small></div>
+        <button class="btn ghost small" id="chWipeAll">전체 삭제</button>
+      </div>
+    </div>
     <div class="cbar"><div class="cfill" id="chFill"></div></div>
     <div class="cstat" id="chStat">0 / 1,189 장 (0.0%)</div>
     <div class="cfilters"><button class="active" data-f="all">전체</button><button data-f="old">구약</button><button data-f="new">신약</button></div>
@@ -577,8 +654,20 @@ https://github.com/nodeca/pako/blob/main/LICENSE
 <div id="chModal">
   <div class="cmcard">
     <div class="cmhead"><h3 id="chModalTitle"></h3><span id="chModalCnt"></span><button id="chModalClose" title="닫기">✕</button></div>
+    <div class="cmmode" id="chModeBar">
+      <button type="button" class="active" data-m="check" id="chModeCheck">✅ 체크 수정</button>
+      <button type="button" data-m="add" id="chModeAdd">➕ 누적 +1</button>
+    </div>
     <div class="cmhint" id="chModalHint"></div>
     <div class="cchaps" id="chChaps"></div>
+    <div class="cmaction" id="chChapAction" hidden>
+      <div class="cmatitle" id="cmActTitle"></div>
+      <div class="cmabtns">
+        <button type="button" class="btn small" id="cmActAdd">➕ 1회 더 읽음</button>
+        <button type="button" class="btn ghost small" id="cmActUndo">↩️ 최근 기록 취소</button>
+        <button type="button" class="btn ghost small" id="cmActDel">🗑 이 장 기록 전체 취소</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -656,7 +745,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <h1 id="rh1"></h1>
     <div class="sub">말씀서고 · 개역개정 · 시작 어절과 끝 어절을 차례로 탭하거나, 길게 누른 채 끌어서 범위를 고르세요. 끝 어절을 다시 끌면 범위가 늘어나요. 색을 고르면 형광펜이 저장되고, 📋 복사로 선택한 문장을 복사하거나 ✏️ 수정 제보로 오타를 직접 고쳐 보낼 수 있어요</div>
     <div id="rtxt"></div>
-    <div class="rcheckwrap"><button class="btn" id="rcheck">✅ 읽음 체크하러 가기</button></div>
+    <div class="rcheckwrap"><button class="btn" id="rcheck">✅ 읽음 체크하러 가기</button><button class="btn ghost" id="rcheckAdd" style="display:none;">➕ 오늘 읽음 추가</button></div>
   </div>
   <div id="hlbar">
     <div class="hlrow" id="hlsw"></div>
@@ -1330,6 +1419,7 @@ function mergeBibleImport(data){
     if(book==='__memos__'){ mergeMemos(data[book]); return; }
     if(book==='__hl__'){ mergeHl(data[book]); return; }
     if(book==='__progress__'){ mergeProgress(data[book]); return; }
+    if(book==='__read_logs__'){ mergeReadLogs(data[book]); return; }
     if(book==='__quest__'){ mergeQuest(data[book]); return; }
     if(book==='__me__'){ restoreMe(data[book]); return; }
     if(!data[book] || typeof data[book] !== 'object') return;
@@ -1389,6 +1479,7 @@ function exportPayload(){
   if(memos.length) o.__memos__ = memos;
   if(typeof hlCount === 'function' && hlCount()) o.__hl__ = hls;
   if(typeof chTotal === 'function' && chTotal()) o.__progress__ = progress;
+  if(typeof readLogTotal === 'function' && readLogTotal()) o.__read_logs__ = readLogs;
   if(typeof questHas === 'function' && questHas()) o.__quest__ = quest.missions;
   if(typeof me !== 'undefined' && me.id) o.__me__ = { id:me.id, nick:me.nick };
   return JSON.stringify(o);
@@ -1974,9 +2065,11 @@ document.getElementById('modeChallenge').onclick = ()=>{ setMode('challenge'); r
 
 // ---------- 성경읽기 챌린지 (읽은 장 진도 체크) ----------
 let progress = {};   // { 책: { 장: 'YYYY-MM-DD' } }
-let chFilter = 'all', chBook = null, chResetArmed = false, chModalOpen = false;
+let chFilter = 'all', chBook = null, chModalOpen = false;
+let chSelCh = null, chFocus = null, chAddMode = false, logsShowAll = false;
 const CH_ALIAS = { '루기':'룻기', '애가':'예레미야애가' };
 function chToday(){ const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth()+1).padStart(2,'0') + '-' + String(n.getDate()).padStart(2,'0'); }
+function chUnit(book){ return book === '시편' ? '편' : '장'; }
 function chTotal(){ return Object.values(progress).reduce((s,b)=>s + Object.keys(b).length, 0); }
 function persistProgress(){
   try{ localStorage.setItem('bibleAppProgress', JSON.stringify(progress)); }catch(e){}
@@ -1997,8 +2090,171 @@ function mergeProgress(obj){
       }
     });
   });
-  if(n){ persistProgress(); renderChallenge(); }
+  if(n){ persistProgress(); backfillReadLogs(); renderChallenge(); }
   return n;
+}
+
+// ---------- 누적 읽기 기록 readLogs : 이 기기 이중 저장(localStorage + IndexedDB) ----------
+// progress = 지금 회독(체크판, 퀘스트/XP와 호환) / readLogs = 다시 읽은 것까지 하루하루 쌓이는 누적 기록
+let readLogs = [];   // [{ id, book, ch, date:'YYYY-MM-DD', ts }]
+const READLOG_KEY = 'bibleAppReadLogs';
+const READLOG_IDB = 'readLogs';
+function readLogTs(date){ const t = new Date(date + 'T12:00:00').getTime(); return isNaN(t) ? Date.now() : t; }
+function readLogKey(l){ return l.book + '|' + l.ch + '|' + l.date + '|' + l.ts; }
+function readLogsNormalize(arr){
+  const out = [], seen = Object.create(null);
+  (Array.isArray(arr) ? arr : []).forEach(x=>{
+    if(!x || typeof x !== 'object') return;
+    const rawBook = String(x.book || '').trim();
+    const book = CH_ALIAS[rawBook] || rawBook;
+    const meta = BOOKS.find(b=>b[0] === book);
+    if(!meta) return;
+    const ch = parseInt(x.ch != null ? x.ch : x.chapter, 10);
+    if(!(ch >= 1 && ch <= meta[1])) return;
+    const d = String(x.date || '');
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : chToday();
+    const ts = +x.ts || readLogTs(date);
+    const item = { id: String(x.id || ('r' + ts.toString(36) + Math.random().toString(36).slice(2,6))), book, ch, date, ts };
+    const k = readLogKey(item);
+    if(seen[k]) return;
+    seen[k] = 1; out.push(item);
+  });
+  out.sort((a,b)=>a.ts - b.ts);
+  return out;
+}
+function persistReadLogs(){
+  try{ localStorage.setItem(READLOG_KEY, JSON.stringify(readLogs)); }catch(e){}
+  try{ idbPutKey(READLOG_IDB, JSON.parse(JSON.stringify(readLogs))).catch(()=>{}); }catch(e){}
+}
+function readLogCount(book, ch){ let n = 0; for(const l of readLogs) if(l.book === book && l.ch === ch) n++; return n; }
+function readLogReadToday(book, ch){ const d = chToday(); return readLogs.some(l=> l.book === book && l.ch === ch && l.date === d); }
+function readLogTotal(){ return readLogs.length; }
+function readLogTodayTotal(){ const d = chToday(); let n = 0; for(const l of readLogs) if(l.date === d) n++; return n; }
+function readLogDays(){ const s = new Set(); readLogs.forEach(l=> s.add(l.date)); return s.size; }
+function readLogOf(book, ch){ return readLogs.filter(l=> l.book === book && l.ch === ch).sort((a,b)=>a.ts - b.ts); }
+function readLogLast(book, ch){ const a = readLogOf(book, ch); return a.length ? a[a.length - 1] : null; }
+function addReadLog(book, ch, date){
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) ? String(date) : chToday();
+  const meta = BOOKS.find(b=>b[0] === book); if(!meta) return null;
+  ch = +ch; if(!(ch >= 1 && ch <= meta[1])) return null;
+  let ts = Date.now();
+  if(readLogs.length && ts <= readLogs[readLogs.length - 1].ts) ts = readLogs[readLogs.length - 1].ts + 1;
+  const item = { id: 'r' + ts.toString(36) + Math.random().toString(36).slice(2,6), book, ch, date: d, ts };
+  readLogs.push(item);
+  if(!progress[book]) progress[book] = {};
+  if(!progress[book][ch]) progress[book][ch] = d;      // 현재 회독에서 처음 읽은 날짜
+  persistProgress(); persistReadLogs();
+  return item;
+}
+function dropLastReadLog(book, ch){
+  const list = readLogOf(book, ch);
+  if(!list.length) return false;
+  const last = list[list.length - 1];
+  readLogs = readLogs.filter(l=> l !== last);
+  if(!readLogCount(book, ch) && progress[book]){
+    delete progress[book][ch];
+    if(!Object.keys(progress[book]).length) delete progress[book];
+  }
+  persistProgress(); persistReadLogs();
+  return true;
+}
+function dropAllReadLogs(book, ch){
+  if(!readLogCount(book, ch)) return false;
+  readLogs = readLogs.filter(l=> !(l.book === book && l.ch === ch));
+  if(progress[book]){
+    delete progress[book][ch];
+    if(!Object.keys(progress[book]).length) delete progress[book];
+  }
+  persistProgress(); persistReadLogs();
+  return true;
+}
+function mergeReadLogs(arr){
+  const before = readLogs.length;
+  readLogs = readLogsNormalize(readLogs.concat(readLogsNormalize(arr)));
+  const added = readLogs.length - before;
+  if(added) persistReadLogs();
+  renderChallenge();
+  return added;
+}
+// 기존 progress에만 체크되어 있던 장을 readLogs로 최초 1회 보정 반영 (이미 기록이 있는 장은 건너뜀)
+function backfillReadLogs(){
+  let n = 0;
+  Object.keys(progress).forEach(book=>{
+    const chs = progress[book];
+    if(!chs || typeof chs !== 'object') return;
+    Object.keys(chs).forEach(k=>{
+      const ch = parseInt(k, 10), d = String(chs[k] || '');
+      if(!(ch >= 1) || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      if(readLogCount(book, ch)) return;
+      readLogs.push({ id: 'm' + book + ch + d, book, ch, date: d, ts: readLogTs(d) });
+      n++;
+    });
+  });
+  if(n){ readLogs.sort((a,b)=>a.ts - b.ts); persistReadLogs(); }
+  return n;
+}
+function logDateLabel(d, withYear){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
+  const dt = qParse(d);
+  const base = (dt.getMonth()+1) + '월 ' + dt.getDate() + '일(' + '일월화수목금토'[dt.getDay()] + ')';
+  return (withYear || dt.getFullYear() !== new Date().getFullYear()) ? (dt.getFullYear() + '년 ' + base) : base;
+}
+function compressNums(nums){
+  const a = Array.from(new Set(nums)).sort((x,y)=>x-y);
+  const out = []; let i = 0;
+  while(i < a.length){
+    let j = i;
+    while(j+1 < a.length && a[j+1] === a[j]+1) j++;
+    out.push((j - i) >= 2 ? (a[i] + '~' + a[j]) : a.slice(i, j+1).join('·'));
+    i = j + 1;
+  }
+  return out.join('·');
+}
+function renderReadStats(){
+  const el = id=>document.getElementById(id);
+  const total = readLogTotal(), today = readLogTodayTotal(), days = readLogDays(), cur = chTotal();
+  if(el('rsTotal')) el('rsTotal').textContent = total.toLocaleString();
+  if(el('rsToday')) el('rsToday').textContent = today.toLocaleString();
+  if(el('rsTodayNote')) el('rsTodayNote').textContent = today ? '오늘도 읽으셨어요' : '오늘 기록 없음';
+  if(el('rsDays')) el('rsDays').textContent = days.toLocaleString();
+  if(el('rsRound')) el('rsRound').textContent = cur.toLocaleString() + ' / ' + TOTAL_CHAPTERS.toLocaleString();
+  if(el('rsRoundNote')) el('rsRoundNote').textContent = (cur / TOTAL_CHAPTERS * 100).toFixed(1) + '%';
+}
+function renderLogTimeline(){
+  const box = document.getElementById('chLogList');
+  if(!box) return;
+  const more = document.getElementById('chLogMore'), sum = document.getElementById('logSum');
+  if(!readLogs.length){
+    box.innerHTML = '<div class="cmhint" style="margin:10px 0 0;">아직 기록이 없어요. 장을 체크하면 그날 날짜로 차곡차곡 쌓여요.</div>';
+    if(more) more.style.display = 'none';
+    if(sum) sum.textContent = '';
+    return;
+  }
+  const by = {};
+  readLogs.forEach(l=>{ (by[l.date] = by[l.date] || []).push(l); });
+  const dates = Object.keys(by).sort().reverse();
+  if(sum) sum.textContent = dates.length + '일 · 누적 ' + readLogs.length.toLocaleString() + '장';
+  const today = chToday();
+  const shown = logsShowAll ? dates : dates.slice(0, 7);
+  box.innerHTML = shown.map(d=>{
+    const items = by[d].slice().sort((a,b)=>a.ts - b.ts);
+    const groups = [];
+    items.forEach(it=>{
+      let g = groups.find(x=>x.book === it.book);
+      if(!g){ g = { book: it.book, chs: [] }; groups.push(g); }
+      g.chs.push(it.ch);
+    });
+    const line = groups.map(g=>{
+      const uniq = Array.from(new Set(g.chs));
+      const again = g.chs.length - uniq.length;
+      return '<span class="lbook">' + escapeHtml(g.book) + ' ' + compressNums(uniq) + chUnit(g.book) + '</span>' + (again ? ' <span class="csub">(다시 읽기 ' + again + '회)</span>' : '');
+    }).join(' · ');
+    return '<details class="logday"><summary><span class="ld">' + logDateLabel(d) + (d === today ? '<span class="ldtoday">오늘</span>' : '') + '</span><span class="lc">' + items.length + '장</span></summary><div class="lb">' + line + '</div></details>';
+  }).join('');
+  if(more){
+    more.style.display = dates.length > 7 ? '' : 'none';
+    more.textContent = logsShowAll ? '접기' : ('더보기 (' + (dates.length - 7) + '일)');
+  }
 }
 function renderChallenge(){
   questTick();
@@ -2023,75 +2279,233 @@ function renderChallenge(){
   document.getElementById('chOld').style.display = chFilter === 'new' ? 'none' : 'block';
   document.getElementById('chNew').style.display = chFilter === 'old' ? 'none' : 'block';
   document.querySelectorAll('.cfilters button').forEach(b=>b.classList.toggle('active', b.dataset.f === chFilter));
+  renderReadStats();
+  renderLogTimeline();
 }
 function updateChModalCount(){
-  const n = BOOKS.find(b=>b[0]===chBook)[1];
+  const meta = BOOKS.find(b=>b[0]===chBook); if(!meta) return;
   const read = progress[chBook] ? Object.keys(progress[chBook]).length : 0;
-  document.getElementById('chModalCnt').textContent = '읽은 ' + (chBook === '시편' ? '편' : '장') + ' ' + read + ' / ' + n;
+  let cum = 0; readLogs.forEach(l=>{ if(l.book === chBook) cum++; });
+  document.getElementById('chModalCnt').textContent = '읽은 ' + chUnit(chBook) + ' ' + read + ' / ' + meta[1] + ' · 누적 ' + cum + '회';
 }
-function openChModal(name, focusCh){
-  chBook = name;
-  const n = BOOKS.find(b=>b[0]===name)[1];
-  document.getElementById('chModalTitle').textContent = name;
+function paintChGrid(){
+  const grid = document.getElementById('chChaps'); if(!grid) return;
+  Array.prototype.forEach.call(grid.querySelectorAll('button'), b=>{
+    const i = +b.dataset.ch;
+    const cnt = readLogCount(chBook, i);
+    const on = !!(progress[chBook] && progress[chBook][i]);
+    b.classList.toggle('on', on);
+    b.classList.toggle('sel', chSelCh === i);
+    b.classList.toggle('today', cnt > 0 && readLogReadToday(chBook, i));
+    b.title = cnt ? (readLogOf(chBook, i).map(l=>logDateLabel(l.date)).join(', ') + ' · 누적 ' + cnt + '회') : '';
+    const old = b.querySelector('.cbadge'); if(old) old.remove();
+    if(cnt >= 2){ const s = document.createElement('span'); s.className = 'cbadge'; s.textContent = '×' + cnt; b.appendChild(s); }
+  });
+}
+function renderChGrid(){
+  const meta = BOOKS.find(b=>b[0]===chBook); if(!meta) return;
   const grid = document.getElementById('chChaps'); grid.innerHTML = '';
-  for(let i=1; i<=n; i++){
+  for(let i=1; i<=meta[1]; i++){
     const b = document.createElement('button');
+    b.type = 'button';
     b.textContent = i;
-    const d = progress[name] && progress[name][i];
-    if(d){ b.classList.add('on'); b.title = d + ' 읽음'; }
-    if(focusCh === i) b.classList.add('cur');
+    b.dataset.ch = i;
+    if(chFocus === i) b.classList.add('cur');
+    if(chSelCh === i) b.classList.add('sel');
     b.onclick = ()=> toggleChap(i, b);
     grid.appendChild(b);
   }
+  paintChGrid();
+}
+function openChModal(name, focusCh){
+  chBook = name; chSelCh = null; chFocus = focusCh || null;
+  document.getElementById('chModalTitle').textContent = name;
+  renderChGrid();
   updateChModalCount();
-  const unit = name === '시편' ? '편' : '장';
-  document.getElementById('chModalHint').textContent = focusCh ? ('방금 읽은 ' + focusCh + unit + '이(가) 표시돼 있어요. 읽었다면 눌러서 체크하세요.') : '';
+  const unit = chUnit(name);
+  document.getElementById('chModalHint').textContent = focusCh
+    ? ('방금 읽은 ' + focusCh + unit + '이(가) 표시돼 있어요. 누르면 읽음으로 체크됩니다.')
+    : (chAddMode ? '➕ 누적 모드: 장을 누를 때마다 오늘 날짜로 1회씩 더 쌓여요. 이미 읽은 장도 OK.' : '✅ 체크 모드: 안 읽은 장은 바로 체크되고, 읽은 장을 누르면 기록을 고칠 수 있어요.');
+  document.getElementById('chChapAction').hidden = true;
   chModalOpen = true;
   document.getElementById('chModal').classList.add('show');
-  const curBtn = grid.querySelector('.cur'); if(curBtn && curBtn.scrollIntoView){ try{ curBtn.scrollIntoView({ block:'center' }); }catch(e){} }
+  const curBtn = document.querySelector('#chChaps .cur'); if(curBtn && curBtn.scrollIntoView){ try{ curBtn.scrollIntoView({ block:'center' }); }catch(e){} }
 }
-function closeChModal(){ chModalOpen = false; document.getElementById('chModal').classList.remove('show'); }
-function toggleChap(i, btn){
-  if(!progress[chBook]) progress[chBook] = {};
-  if(progress[chBook][i]){
-    delete progress[chBook][i]; btn.classList.remove('on'); btn.removeAttribute('title');
-    if(!Object.keys(progress[chBook]).length) delete progress[chBook];
-  } else {
-    progress[chBook][i] = chToday(); btn.classList.add('on'); btn.title = chToday() + ' 읽음';
-  }
-  persistProgress(); updateChModalCount(); renderChallenge();
+function closeChModal(){ chModalOpen = false; chSelCh = null; document.getElementById('chModal').classList.remove('show'); }
+function renderChapAction(book, ch){
+  const box = document.getElementById('chChapAction');
+  const n = readLogCount(book, ch);
+  if(!n){ box.hidden = true; chSelCh = null; return; }
+  box.dataset.book = book; box.dataset.ch = ch;
+  const last = readLogLast(book, ch);
+  document.getElementById('cmActTitle').innerHTML = '<strong>' + escapeHtml(book) + ' ' + ch + chUnit(book) + '</strong> · 누적 <strong>' + n + '회</strong>'
+    + (readLogReadToday(book, ch) ? ' · 오늘 읽음 ✅' : '')
+    + (last ? '<br><small>최근 기록 ' + logDateLabel(last.date) + '</small>' : '');
+  document.getElementById('cmActUndo').textContent = '↩️ 최근 기록 취소';
+  const del = document.getElementById('cmActDel');
+  del.dataset.armed = ''; del.classList.remove('danger'); del.textContent = '🗑 이 장 기록 전체 취소';
+  box.hidden = false;
+  try{ box.scrollIntoView({ block:'nearest' }); }catch(e){}
+}
+function afterChapChange(book, ch){
+  updateChModalCount(); paintChGrid(); renderChallenge();
   if(hlCur) updateReadCheckBtn(hlCur.book, hlCur.chapter);
+}
+function toggleChap(i, btn){
+  const book = chBook;
+  const on = !!(progress[book] && progress[book][i]);
+  if(on && !chAddMode){                       // 이미 읽은 장 → 바로 지우지 않고 기록 수정 패널을 엽니다
+    chSelCh = i;
+    renderChapAction(book, i);
+    paintChGrid();
+    return;
+  }
+  const cnt = readLogCount(book, i) + 1;
+  addReadLog(book, i);
+  if(chSelCh === i) renderChapAction(book, i);
+  afterChapChange(book, i);
+  toast((on ? '➕ ' : '✅ ') + book + ' ' + i + chUnit(book) + (on ? ' · 오늘 1회 더 누적 (총 ' + cnt + '회)' : ' 읽음 체크 · 누적 ' + cnt + '회'));
 }
 // ---------- 각 장 아래 '읽음 체크' 버튼 ----------
 function updateReadCheckBtn(book, chapter){
   const b = document.getElementById('rcheck'); if(!b) return;
-  const done = !!(progress[book] && progress[book][chapter]);
-  b.textContent = done ? '✅ 읽음 체크 완료 · 체크 화면 열기' : '✅ 읽음 체크하러 가기';
-  b.classList.toggle('done', done);
+  const on = !!(progress[book] && progress[book][chapter]);
+  const cnt = readLogCount(book, chapter);
+  b.classList.toggle('done', on);
+  b.textContent = on
+    ? ('✅ 읽음 완료 · 누적 ' + cnt + '회' + (readLogReadToday(book, chapter) ? ' · 오늘 읽음' : ''))
+    : '✅ 읽음 체크하러 가기';
+  const add = document.getElementById('rcheckAdd');
+  if(add){
+    add.style.display = on ? '' : 'none';
+    add.textContent = readLogReadToday(book, chapter) ? '➕ 오늘 1회 더' : '➕ 오늘 읽음 추가';
+  }
 }
 document.getElementById('rcheck').onclick = ()=>{ if(hlCur) openChModal(hlCur.book, hlCur.chapter); };
+document.getElementById('rcheckAdd').onclick = ()=>{
+  if(!hlCur) return;
+  const book = hlCur.book, ch = hlCur.chapter;
+  addReadLog(book, ch);
+  updateReadCheckBtn(book, ch);
+  renderChallenge();
+  toast('➕ ' + book + ' ' + ch + chUnit(book) + ' · 오늘 1회 누적 (총 ' + readLogCount(book, ch) + '회)');
+};
+document.getElementById('chModeBar').addEventListener('click', e=>{
+  const b = e.target.closest ? e.target.closest('button[data-m]') : null;
+  if(!b) return;
+  chAddMode = b.dataset.m === 'add';
+  document.querySelectorAll('#chModeBar button').forEach(x=> x.classList.toggle('active', x.dataset.m === b.dataset.m));
+  chSelCh = null;
+  document.getElementById('chChapAction').hidden = true;
+  document.getElementById('chModalHint').textContent = chAddMode
+    ? '➕ 누적 모드: 장을 누를 때마다 오늘 날짜로 1회씩 더 쌓여요. 이미 읽은 장도 OK.'
+    : '✅ 체크 모드: 안 읽은 장은 바로 체크되고, 읽은 장을 누르면 기록을 고칠 수 있어요.';
+  paintChGrid();
+});
+document.getElementById('cmActAdd').onclick = ()=>{
+  const box = document.getElementById('chChapAction'); if(box.hidden) return;
+  const book = box.dataset.book, ch = +box.dataset.ch;
+  addReadLog(book, ch);
+  renderChapAction(book, ch); afterChapChange(book, ch);
+  toast('➕ ' + book + ' ' + ch + chUnit(book) + ' · 오늘 1회 누적 (총 ' + readLogCount(book, ch) + '회)');
+};
+document.getElementById('cmActUndo').onclick = ()=>{
+  const box = document.getElementById('chChapAction'); if(box.hidden) return;
+  const book = box.dataset.book, ch = +box.dataset.ch;
+  const n = readLogCount(book, ch);
+  if(!n) return;
+  if(n === 1){
+    const btn = document.getElementById('cmActUndo');
+    if(btn.dataset.armed !== '1'){
+      btn.dataset.armed = '1'; btn.classList.add('danger'); btn.textContent = '한 번 더 누르면 기록 삭제';
+      setTimeout(()=>{ btn.dataset.armed = ''; btn.classList.remove('danger'); btn.textContent = '↩️ 최근 기록 취소'; }, 3500);
+      return;
+    }
+    btn.dataset.armed = ''; btn.classList.remove('danger'); btn.textContent = '↩️ 최근 기록 취소';
+  }
+  dropLastReadLog(book, ch);
+  renderChapAction(book, ch); afterChapChange(book, ch);
+  const left = readLogCount(book, ch);
+  toast('↩️ ' + book + ' ' + ch + chUnit(book) + ' 최근 1회 기록을 취소했어요' + (left ? ' (남은 ' + left + '회)' : ' · 읽지 않음으로 바뀜'));
+};
+document.getElementById('cmActDel').onclick = ()=>{
+  const box = document.getElementById('chChapAction'); if(box.hidden) return;
+  const book = box.dataset.book, ch = +box.dataset.ch;
+  const btn = document.getElementById('cmActDel');
+  if(btn.dataset.armed !== '1'){
+    btn.dataset.armed = '1'; btn.classList.add('danger'); btn.textContent = '한 번 더 누르면 전체 취소';
+    setTimeout(()=>{ btn.dataset.armed = ''; btn.classList.remove('danger'); btn.textContent = '🗑 이 장 기록 전체 취소'; }, 3500);
+    return;
+  }
+  const n = readLogCount(book, ch);
+  btn.dataset.armed = ''; btn.classList.remove('danger'); btn.textContent = '🗑 이 장 기록 전체 취소';
+  dropAllReadLogs(book, ch);
+  chSelCh = null;
+  document.getElementById('chChapAction').hidden = true;
+  afterChapChange(book, ch);
+  toast('🗑 ' + book + ' ' + ch + chUnit(book) + ' 기록 ' + n + '회를 지웠어요');
+};
 
 document.getElementById('chModalClose').onclick = closeChModal;
 document.getElementById('chModal').addEventListener('click', e=>{ if(e.target.id === 'chModal') closeChModal(); });
 document.querySelectorAll('.cfilters button').forEach(b=>{ b.onclick = ()=>{ chFilter = b.dataset.f; renderChallenge(); }; });
 document.getElementById('chCalc').onclick = ()=>{
   const s = document.getElementById('chStart').value, e = document.getElementById('chEnd').value;
+  const res = document.getElementById('chResult');
   if(!s || !e){ toast('날짜를 입력하세요.'); return; }
   if(s > e){ toast('시작일이 종료일보다 늦어요.'); return; }
-  let total = 0;
-  Object.values(progress).forEach(chs=>Object.values(chs).forEach(d=>{ if(d >= s && d <= e) total++; }));
-  document.getElementById('chResult').innerHTML = '선택 기간 동안 <strong>' + total + '</strong>장을 읽으셨습니다. 👏';
-};
-document.getElementById('chReset').onclick = ()=>{
-  const btn = document.getElementById('chReset');
-  if(!chResetArmed){
-    chResetArmed = true; btn.textContent = '한 번 더 누르면 진도 삭제'; btn.classList.add('danger');
-    setTimeout(()=>{ chResetArmed = false; btn.textContent = '초기화'; btn.classList.remove('danger'); }, 3000);
+  const inRange = readLogs.filter(l=> l.date >= s && l.date <= e);
+  if(!inRange.length){
+    res.innerHTML = '선택 기간(' + logDateLabel(s, true) + ' ~ ' + logDateLabel(e, true) + ')에는 읽은 기록이 없어요.';
     return;
   }
-  progress = {}; persistProgress(); chResetArmed = false; btn.textContent = '초기화'; btn.classList.remove('danger');
-  renderChallenge(); toast('진도를 모두 초기화했어요.');
+  const uniq = new Set(inRange.map(l=> l.book + '|' + l.ch));
+  const again = inRange.length - uniq.size;
+  const dayCount = new Set(inRange.map(l=> l.date)).size;
+  const byBook = {};
+  inRange.forEach(l=>{ byBook[l.book] = (byBook[l.book] || 0) + 1; });
+  const rows = BOOKS.filter(b=> byBook[b[0]]).map(b=> escapeHtml(b[0]) + ' <strong>' + byBook[b[0]] + '</strong>' + chUnit(b[0]));
+  res.innerHTML = '선택 기간 동안 <strong>' + inRange.length + '장</strong>을 읽으셨습니다 👏'
+    + ' <span class="csub">(서로 다른 장 ' + uniq.size + '개' + (again ? ' · 다시 읽기 ' + again + '회 포함' : '') + ' · ' + dayCount + '일)</span>'
+    + '<div class="cbybook">' + rows.join(' · ') + '</div>';
 };
+document.getElementById('chLogMore').onclick = ()=>{ logsShowAll = !logsShowAll; renderLogTimeline(); };
+function chConfirm(btn, armLabel, fn){
+  if(btn.dataset.armed !== '1'){
+    btn.dataset.armed = '1'; btn.dataset.label = btn.textContent;
+    btn.classList.add('danger'); btn.textContent = armLabel;
+    clearTimeout(btn._armT);
+    btn._armT = setTimeout(()=>{ btn.dataset.armed = ''; btn.classList.remove('danger'); btn.textContent = btn.dataset.label; }, 3500);
+    return;
+  }
+  clearTimeout(btn._armT);
+  btn.dataset.armed = ''; btn.classList.remove('danger');
+  const label = btn.dataset.label; btn.textContent = label;
+  fn();
+}
+document.getElementById('chReset').onclick = ()=>{
+  document.getElementById('chResetPanel').classList.toggle('show');
+};
+document.getElementById('chNewRound').onclick = function(){
+  chConfirm(this, '한 번 더 누르면 새 회독', ()=>{
+    progress = {}; persistProgress();
+    chSelCh = null;
+    document.getElementById('chResetPanel').classList.remove('show');
+    renderChallenge();
+    toast('🔄 새 회독을 시작했어요. 누적 기록(' + readLogTotal().toLocaleString() + '장)은 그대로 남아 있어요.');
+  });
+};
+document.getElementById('chWipeAll').onclick = function(){
+  chConfirm(this, '한 번 더 누르면 전체 삭제', ()=>{
+    progress = {}; readLogs = []; chSelCh = null;
+    persistProgress(); persistReadLogs();
+    document.getElementById('chResetPanel').classList.remove('show');
+    renderChallenge();
+    toast('🗑 진도와 누적 기록을 모두 지웠어요.');
+  });
+};
+document.getElementById('rsBackup').onclick = ()=>{ document.getElementById('exportBtn').click(); };
+document.getElementById('rsRestore').onclick = ()=>{ document.getElementById('importBtn').click(); };
 // ---------- 연속 미션 · 경험치 · 지위 · 콤보 ----------
 const RANKS = [
   { n:'씨앗', e:'🌱', xp:0 }, { n:'새싹', e:'🌿', xp:100 }, { n:'푸른 나무', e:'🌳', xp:300 },
@@ -2266,8 +2680,11 @@ document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && docum
 document.getElementById('chStart').value = chToday();
 document.getElementById('chEnd').value = chToday();
 try{ const r = localStorage.getItem('bibleAppProgress'); if(r) progress = JSON.parse(r) || {}; }catch(e){}
+try{ const r = localStorage.getItem(READLOG_KEY); if(r) readLogs = readLogsNormalize(JSON.parse(r)); }catch(e){}
+backfillReadLogs();      // 예전 버전에서 체크해 둔 장을 누적 기록으로 최초 1회 옮겨 담기
 renderChallenge();
 try{ idbGetKey('progress').then(o=>{ mergeProgress(o); }).catch(()=>{}); }catch(e){}
+try{ idbGetKey(READLOG_IDB).then(a=>{ mergeReadLogs(a); }).catch(()=>{}); }catch(e){}
 try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 
 // ---------- hosted (published page) adaptations ----------
@@ -2308,7 +2725,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-04 v4';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-05 v5';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
