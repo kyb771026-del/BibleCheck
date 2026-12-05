@@ -539,7 +539,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .cchaps button{ position:relative; }
   .cchaps button.today{ box-shadow:inset 0 -3px 0 var(--ok); }
   .cchaps button.sel{ outline:3px solid var(--gilt); outline-offset:1px; }
-  .cchaps .cbadge{ position:absolute; top:-5px; right:-4px; padding:2px 4px; border-radius:8px; background:var(--gilt); color:#2B2521; font-size:0.6rem; font-weight:700; line-height:1; }
+  .cchaps .cbadge{ position:absolute; top:1px; right:2px; padding:1px 3px; border-radius:6px; background:var(--gilt); color:#2B2521; font-size:0.56rem; font-weight:700; line-height:1.15; }
   .cmaction{ margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
   .cmaction[hidden]{ display:none; }
   .cmatitle{ margin-bottom:8px; font-size:0.84rem; line-height:1.6; }
@@ -1440,6 +1440,8 @@ document.getElementById('importFile').onchange = async (e)=>{
     const data = JSON.parse(await f.text());
     const count = mergeBibleImport(data);
     saveToStorage();
+    backfillReadLogs();          // 예전(누적 기록이 없던) 백업을 복원했을 때도 누적 기록이 생기게
+    renderChallenge();
     renderBookList();
     toast(`${count}개 장을 가져왔습니다.`);
   }catch(err){
@@ -2090,7 +2092,7 @@ function mergeProgress(obj){
       }
     });
   });
-  if(n){ persistProgress(); backfillReadLogs(); renderChallenge(); }
+  if(n){ persistProgress(); renderChallenge(); }
   return n;
 }
 
@@ -2168,11 +2170,20 @@ function dropAllReadLogs(book, ch){
   persistProgress(); persistReadLogs();
   return true;
 }
+// backfill이 만든 보정용 기록('m…')은 같은 날짜의 실제 기록이 있으면 중복이므로 지움
+function pruneBackfillLogs(){
+  const real = Object.create(null);
+  readLogs.forEach(l=>{ if(String(l.id).charAt(0) !== 'm') real[l.book + '|' + l.ch + '|' + l.date] = 1; });
+  const before = readLogs.length;
+  readLogs = readLogs.filter(l=> !(String(l.id).charAt(0) === 'm' && real[l.book + '|' + l.ch + '|' + l.date]));
+  return before - readLogs.length;
+}
 function mergeReadLogs(arr){
   const before = readLogs.length;
   readLogs = readLogsNormalize(readLogs.concat(readLogsNormalize(arr)));
+  const pruned = pruneBackfillLogs();
   const added = readLogs.length - before;
-  if(added) persistReadLogs();
+  if(added || pruned) persistReadLogs();
   renderChallenge();
   return added;
 }
@@ -2500,6 +2511,7 @@ document.getElementById('chWipeAll').onclick = function(){
     progress = {}; readLogs = []; chSelCh = null;
     persistProgress(); persistReadLogs();
     document.getElementById('chResetPanel').classList.remove('show');
+    document.getElementById('chResult').textContent = '조회 결과가 여기에 표시됩니다.';
     renderChallenge();
     toast('🗑 진도와 누적 기록을 모두 지웠어요.');
   });
@@ -2683,8 +2695,18 @@ try{ const r = localStorage.getItem('bibleAppProgress'); if(r) progress = JSON.p
 try{ const r = localStorage.getItem(READLOG_KEY); if(r) readLogs = readLogsNormalize(JSON.parse(r)); }catch(e){}
 backfillReadLogs();      // 예전 버전에서 체크해 둔 장을 누적 기록으로 최초 1회 옮겨 담기
 renderChallenge();
-try{ idbGetKey('progress').then(o=>{ mergeProgress(o); }).catch(()=>{}); }catch(e){}
-try{ idbGetKey(READLOG_IDB).then(a=>{ mergeReadLogs(a); }).catch(()=>{}); }catch(e){}
+// IndexedDB에 남아 있는 기록까지 합친 뒤 한 번 더 보정 (localStorage가 지워졌을 때 복원)
+try{
+  Promise.all([
+    idbGetKey('progress').catch(()=>null),
+    idbGetKey(READLOG_IDB).catch(()=>null)
+  ]).then(([p, a])=>{
+    if(p) mergeProgress(p);
+    if(a) mergeReadLogs(a);
+    backfillReadLogs();
+    renderChallenge();
+  }).catch(()=>{});
+}catch(e){}
 try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 
 // ---------- hosted (published page) adaptations ----------
