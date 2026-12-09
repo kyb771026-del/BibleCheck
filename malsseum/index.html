@@ -799,6 +799,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       <input type="text" id="rpRight" maxlength="200" placeholder="바르게 고친 글 (여기서 직접 고쳐 쓰세요)">
       <textarea id="rpNote" rows="2" maxlength="500" placeholder="추가 설명 (선택)"></textarea>
       <button class="btn" id="rpSend">📮 제보 보내기</button>
+      <button class="btn ghost" id="rpCloseBtn">닫기</button>
       <div class="rpnote">닉네임과 제보 내용은 관리자에게 전달돼요. 승인되면 경험치를 받고, 모든 사용자의 본문도 함께 고쳐져요.</div>
     </div>
     <div class="mhead">내 제보 현황</div>
@@ -3243,6 +3244,7 @@ document.getElementById('repOpenBtn').onclick = ()=> openReport();
 document.getElementById('rrep').onclick = ()=> openReport({ book:currentBook, chapter:currentChapter });
 document.getElementById('qRepBtn').onclick = ()=> openReport();
 document.getElementById('rpClose').onclick = closeReport;
+document.getElementById('rpCloseBtn').onclick = closeReport;
 document.getElementById('rpBook').onchange = ()=>{ fillRpChapters(document.getElementById('rpBook').value, 1); updateRpPreview(); };
 document.getElementById('rpChapter').onchange = updateRpPreview;
 document.getElementById('rpVerse').oninput = updateRpPreview;
