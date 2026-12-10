@@ -2892,13 +2892,14 @@ function renderRepLine(){
   if(reportXp && sub && sub.textContent.indexOf('제보 보너스') < 0) sub.textContent += ' · 제보 보너스 포함';
 }
 function renderMyReports(){
-  const arr = (myReports || []).slice().sort((a,b)=> String(b.createdAt).localeCompare(String(a.createdAt)));
-  document.getElementById('rpSum').textContent = '보낸 제보 ' + arr.length + '건 · 승인 ' + arr.filter(r=>r.status === 'approved').length + '건 · 제보 보너스 +' + (reportXp || 0) + ' XP';
+  // 승인된 제보는 '내 제보 현황' 목록에서 숨기고 처리 중(대기·반려) 제보만 보여준다. (관리자 화면은 그대로 유지)
+  const arr = (myReports || []).filter(r=> r.status !== 'approved').sort((a,b)=> String(b.createdAt).localeCompare(String(a.createdAt)));
+  document.getElementById('rpSum').textContent = (arr.length ? '처리 중인 제보 ' + arr.length + '건 · ' : '') + '제보 보너스 +' + (reportXp || 0) + ' XP';
   document.getElementById('rpList').innerHTML = arr.length ? arr.map(r=>
     '<div class="rpitem"><div class="mloc">' + escapeHtml(repLoc(r)) + '</div>' + repDiff(r) +
     (r.note ? '<div class="mnote">' + escapeHtml(r.note) + '</div>' : '') +
     '<div class="mmeta">' + repDate(r.createdAt) + ' · ' + repStatus(r) + '</div></div>'
-  ).join('') : '<div class="mempty">아직 보낸 제보가 없어요.</div>';
+  ).join('') : '<div class="mempty">처리 중인 제보가 없어요.<br><span style="font-size:0.8rem;">승인된 제보는 이 목록에서 사라져요.</span></div>';
 }
 async function syncMine(silent){
   if(syncBusy) return;
