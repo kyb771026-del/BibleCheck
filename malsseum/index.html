@@ -427,6 +427,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .rcheckwrap{ margin:28px 0 10px; text-align:center; }
   #rcheck{ padding:14px 24px; font-size:1rem; border-radius:28px; max-width:100%; }
   #rcheck.done{ background:var(--ok); border-color:var(--ok); color:#fff; }
+  #rcheckClose{ padding:14px 20px; font-size:1rem; border-radius:28px; white-space:nowrap; }
   .cchaps button.cur{ outline:3px solid var(--gilt); outline-offset:1px; font-weight:700; }
   .cmhint{ margin-top:10px; font-size:0.8rem; color:var(--ink-soft); }
   .meditbar{ background:var(--paper-deep); border-left:4px solid var(--gilt); padding:8px 12px; border-radius:6px; font-size:0.85rem; }
@@ -745,7 +746,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
     <h1 id="rh1"></h1>
     <div class="sub">말씀서고 · 개역개정 · 시작 어절과 끝 어절을 차례로 탭하거나, 길게 누른 채 끌어서 범위를 고르세요. 끝 어절을 다시 끌면 범위가 늘어나요. 색을 고르면 형광펜이 저장되고, 📋 복사로 선택한 문장을 복사하거나 ✏️ 수정 제보로 오타를 직접 고쳐 보낼 수 있어요</div>
     <div id="rtxt"></div>
-    <div class="rcheckwrap"><button class="btn" id="rcheck">✅ 읽음 체크하러 가기</button><button class="btn ghost" id="rcheckAdd" style="display:none;">➕ 오늘 읽음 추가</button></div>
+    <div class="rcheckwrap"><button class="btn" id="rcheck">✅ 읽음 체크하러 가기</button><button class="btn ghost" id="rcheckClose" title="읽기 창 닫기">닫기</button></div>
   </div>
   <div id="hlbar">
     <div class="hlrow" id="hlsw"></div>
@@ -2405,21 +2406,10 @@ function updateReadCheckBtn(book, chapter){
   b.textContent = on
     ? ('✅ 읽음 완료 · 누적 ' + cnt + '회' + (readLogReadToday(book, chapter) ? ' · 오늘 읽음' : ''))
     : '✅ 읽음 체크하러 가기';
-  const add = document.getElementById('rcheckAdd');
-  if(add){
-    add.style.display = on ? '' : 'none';
-    add.textContent = readLogReadToday(book, chapter) ? '➕ 오늘 1회 더' : '➕ 오늘 읽음 추가';
-  }
 }
 document.getElementById('rcheck').onclick = ()=>{ if(hlCur) openChModal(hlCur.book, hlCur.chapter); };
-document.getElementById('rcheckAdd').onclick = ()=>{
-  if(!hlCur) return;
-  const book = hlCur.book, ch = hlCur.chapter;
-  addReadLog(book, ch);
-  updateReadCheckBtn(book, ch);
-  renderChallenge();
-  toast('➕ ' + book + ' ' + ch + chUnit(book) + ' · 오늘 1회 누적 (총 ' + readLogCount(book, ch) + '회)');
-};
+// 읽음 체크 옆 '닫기' — 읽기 창을 닫는다(상단 ✕와 같은 동작: 히스토리 처리까지 동일)
+document.getElementById('rcheckClose').onclick = ()=>{ document.getElementById('rclose').click(); };
 document.getElementById('chModeBar').addEventListener('click', e=>{
   const b = e.target.closest ? e.target.closest('button[data-m]') : null;
   if(!b) return;
