@@ -459,6 +459,23 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .rpitem .rpdiff{ margin:6px 0; font-family:'Noto Serif KR','AppleMyungjo',serif; font-size:0.92rem; }
   .rpitem .mnote{ margin:6px 0; white-space:pre-wrap; font-size:0.88rem; }
   .rpitem .mmeta{ font-size:0.74rem; color:var(--ink-soft); }
+  .adranksum{ display:flex; gap:6px; margin:2px 0 8px; }
+  .adranksum .cell{ flex:1 1 0; min-width:0; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 2px; text-align:center; }
+  .adranksum .cell b{ display:block; font-size:1rem; font-weight:700; color:var(--head); font-variant-numeric:tabular-nums; line-height:1.2; }
+  .adranksum .cell span{ display:block; margin-top:2px; font-size:0.66rem; color:var(--ink-soft); white-space:nowrap; }
+  .adranksum .cell.ok b{ color:var(--ok); }
+  .adranksum .cell.pend b{ color:var(--gilt); }
+  .adranksum .cell.no b{ color:var(--danger); }
+  .adrankrow{ display:flex; align-items:center; gap:8px; }
+  .adrankno{ flex:none; width:26px; text-align:center; font-weight:700; font-size:0.86rem; color:var(--ink-soft); font-variant-numeric:tabular-nums; }
+  .adrankno.m{ font-size:1.02rem; }
+  .adrankrow .mloc{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .adrankcnt{ flex:none; font-weight:700; font-size:0.9rem; color:var(--head); font-variant-numeric:tabular-nums; }
+  .adrankbar{ display:flex; height:7px; margin:8px 0 6px; border-radius:4px; background:var(--paper-deep); overflow:hidden; }
+  .adrankbar span{ display:block; height:100%; }
+  .adrankbar .ok{ background:var(--ok); }
+  .adrankbar .pend{ background:var(--gilt); }
+  .adrankbar .no{ background:var(--danger); opacity:.7; }
   .adtabs{ display:flex; gap:6px; margin-bottom:10px; flex-wrap:wrap; }
   .adtabs button{ flex:1 1 28%; padding:9px 6px; border:1px solid var(--line); background:var(--card); color:var(--ink-soft); border-radius:16px; font-size:0.82rem; cursor:pointer; white-space:nowrap; }
   .adtabs button.active{ background:var(--leather); color:#F3ECD9; border-color:var(--leather); }
@@ -824,7 +841,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   <div class="mbody">
     <div class="rpnote" id="adVer" style="margin-bottom:6px;"></div>
     <div class="rpmode" id="adMode"></div>
-    <div class="adtabs"><button data-t="pending" class="active" id="adTabP">대기</button><button data-t="done" id="adTabD">처리됨</button><button data-t="users" id="adTabU">사용자별 XP</button><button data-t="suggest" id="adTabS">개선 요청</button><button data-t="bible" id="adTabB">본문 관리</button></div>
+    <div class="adtabs"><button data-t="pending" class="active" id="adTabP">대기</button><button data-t="done" id="adTabD">처리됨</button><button data-t="users" id="adTabU">사용자별 XP</button><button data-t="rank" id="adTabR">제보 순위</button><button data-t="suggest" id="adTabS">개선 요청</button><button data-t="bible" id="adTabB">본문 관리</button></div>
     <div id="adBody"></div>
   </div>
 </div>
@@ -2761,7 +2778,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-05 v6';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-12 v7';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
@@ -3031,6 +3048,8 @@ function renderAdmin(){
       (r.note ? '<div class="mnote">' + escapeHtml(r.note) + '</div>' : '') + '<div class="mmeta">' + repDate(r.decidedAt || r.createdAt) + ' · ' + repStatus(r) + '</div>' +
       '<div class="adacts"><button class="revert">↩︎ 대기로 되돌리기</button><button class="del">🗑 삭제</button></div></div>'
     ).join('') : '<div class="mempty">처리한 제보가 아직 없어요.</div>';
+  } else if(adminTab === 'rank'){
+    renderAdminRank(body);
   } else if(adminTab === 'bible'){
     renderAdminBible(body);
   } else if(adminTab === 'suggest'){
@@ -3049,6 +3068,52 @@ function renderAdmin(){
       '<div class="rpitem"><div class="mloc">' + escapeHtml(o.nick) + '</div><div class="mmeta">제보 ' + o.all + '건 · 승인 ' + o.ok + '건 · 대기 ' + o.pend + '건</div><div class="rpdiff">+' + o.xp + ' XP</div></div>'
     ).join('') : '<div class="mempty">아직 제보한 사람이 없어요.</div>';
   }
+}
+// ----- 관리자: 닉네임별 제보 순위 -----
+function repNickKey(r){
+  // 같은 닉네임으로 올린 제보는 기기가 달라도 한 사람으로 묶어 센다.
+  const n = String((r && r.nick) || '').replace(/\s+/g, ' ').trim();
+  return n || '(닉네임 없음)';
+}
+function renderAdminRank(body){
+  const g = {};
+  adminList.forEach(r=>{
+    const key = repNickKey(r);
+    let o = g[key];
+    if(!o){ o = g[key] = { nick:key, all:0, ok:0, pend:0, no:0, xp:0, last:'' }; }
+    o.all++;
+    if(r.status === 'approved'){ o.ok++; o.xp += (Number(r.xp) || 0); }
+    else if(r.status === 'rejected') o.no++;
+    else o.pend++;
+    const t = String(r.createdAt || '');
+    if(t > o.last) o.last = t;
+  });
+  const rows = Object.values(g).sort((a,b)=> b.all - a.all || b.ok - a.ok || b.pend - a.pend || String(a.nick).localeCompare(String(b.nick), 'ko'));
+  if(!rows.length){ body.innerHTML = '<div class="mempty">아직 제보한 사람이 없어요.</div>'; return; }
+  let tOk = 0, tPend = 0, tNo = 0;
+  rows.forEach(o=>{ tOk += o.ok; tPend += o.pend; tNo += o.no; });
+  const sum = '<div class="adranksum">' +
+    '<div class="cell"><b>' + rows.length + '</b><span>제보자</span></div>' +
+    '<div class="cell"><b>' + adminList.length + '</b><span>총 제보</span></div>' +
+    '<div class="cell ok"><b>' + tOk + '</b><span>승인</span></div>' +
+    '<div class="cell pend"><b>' + tPend + '</b><span>대기</span></div>' +
+    '<div class="cell no"><b>' + tNo + '</b><span>반려</span></div>' +
+    '</div>';
+  const maxAll = rows[0].all || 1;
+  const medal = ['🥇','🥈','🥉'];
+  const list = rows.map((o,i)=>{
+    const w = (n)=> (n / maxAll * 100).toFixed(2) + '%';
+    const bar = '<div class="adrankbar">' +
+      (o.ok ? '<span class="ok" style="width:' + w(o.ok) + '"></span>' : '') +
+      (o.pend ? '<span class="pend" style="width:' + w(o.pend) + '"></span>' : '') +
+      (o.no ? '<span class="no" style="width:' + w(o.no) + '"></span>' : '') +
+      '</div>';
+    const badge = i < 3 ? '<span class="adrankno m">' + medal[i] + '</span>' : '<span class="adrankno">' + (i + 1) + '</span>';
+    const meta = '승인 ' + o.ok + ' · 대기 ' + o.pend + ' · 반려 ' + o.no + (o.xp ? ' · +' + o.xp + ' XP' : '') + (o.last ? ' · 최근 ' + repDate(o.last) : '');
+    return '<div class="rpitem"><div class="adrankrow">' + badge + '<span class="mloc">' + escapeHtml(o.nick) + '</span><span class="adrankcnt">' + o.all + '건</span></div>' +
+      bar + '<div class="mmeta">' + meta + '</div></div>';
+  }).join('');
+  body.innerHTML = sum + '<div class="rpnote" style="margin:0 2px 2px;">닉네임이 같은 제보는 한 사람으로 묶어 세요. 막대 색은 승인·대기·반려 비율이에요.</div>' + list;
 }
 // ----- 관리자: 본문 관리(사이트 본문 배포) -----
 let bibleMetaCache = null, bibleMetaBusy = false, bibleMetaTried = false, bibleUploadBusy = false;
