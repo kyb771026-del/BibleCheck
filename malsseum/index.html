@@ -386,7 +386,9 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .cbook.done small{ color:#fff; }
   #chModal{ position:fixed; inset:0; z-index:450; background:rgba(20,15,10,0.6); display:none; align-items:center; justify-content:center; padding:16px; }
   #chModal.show{ display:flex; }
-  .cmcard{ background:var(--card); border-radius:12px; width:100%; max-width:460px; max-height:84vh; overflow-y:auto; padding:18px; }
+  .cmcard{ background:var(--card); border-radius:12px; width:100%; max-width:460px; max-height:84vh; overflow-y:auto; padding:18px 18px 0; }
+  .cmfoot{ position:sticky; bottom:0; margin:16px -18px 0; padding:12px 18px 14px; background:var(--card); border-top:1px solid var(--line); border-radius:0 0 12px 12px; }
+  .cmfoot .btn{ display:block; width:100%; }
   .cmhead{ display:flex; align-items:center; gap:10px; }
   .cmhead h3{ margin:0; flex:1; font-family:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',serif; color:var(--head); }
   .cmhead span{ font-size:0.8rem; color:var(--ink-soft); }
@@ -669,6 +671,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <button type="button" class="btn ghost small" id="cmActDel">🗑 이 장 기록 전체 취소</button>
       </div>
     </div>
+    <div class="cmfoot"><button type="button" class="btn ghost" id="chModalCloseBtn" title="읽음 체크 창 닫기">닫기</button></div>
   </div>
 </div>
 
@@ -2467,6 +2470,8 @@ document.getElementById('cmActDel').onclick = ()=>{
 };
 
 document.getElementById('chModalClose').onclick = closeChModal;
+// 읽음 체크 팝업 하단 '닫기' — 상단 ✕와 같은 동작(스크롤해도 항상 보이는 하단 버튼)
+document.getElementById('chModalCloseBtn').onclick = closeChModal;
 document.getElementById('chModal').addEventListener('click', e=>{ if(e.target.id === 'chModal') closeChModal(); });
 document.querySelectorAll('.cfilters button').forEach(b=>{ b.onclick = ()=>{ chFilter = b.dataset.f; renderChallenge(); }; });
 document.getElementById('chCalc').onclick = ()=>{
