@@ -3088,7 +3088,7 @@ function renderAdminRank(body){
     const t = String(r.createdAt || '');
     if(t > o.last) o.last = t;
   });
-  const rows = Object.values(g).sort((a,b)=> b.all - a.all || b.ok - a.ok || b.pend - a.pend || String(a.nick).localeCompare(String(b.nick), 'ko'));
+  const rows = Object.values(g).sort((a,b)=> b.all - a.all || b.ok - a.ok || String(a.nick).localeCompare(String(b.nick), 'ko'));   // 건수 → 승인 많은 순 → 이름순
   if(!rows.length){ body.innerHTML = '<div class="mempty">아직 제보한 사람이 없어요.</div>'; return; }
   let tOk = 0, tPend = 0, tNo = 0;
   rows.forEach(o=>{ tOk += o.ok; tPend += o.pend; tNo += o.no; });
