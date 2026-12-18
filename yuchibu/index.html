@@ -1407,7 +1407,14 @@ async function saveNow(){
   if(!hasContent(cur)&&!META[cur.date]){toast('내용을 입력하면 저장돼요');return;}
   persist();
   clearTimeout(saveTimer);
+  /* 자동 저장이 진행 중이면 끝날 때까지 잠시 기다린 뒤 저장 */
+  var waitN=0;
+  while(saving&&waitN<100){await new Promise(function(r){setTimeout(r,150);});waitN++;}
   await serverSave();
+  if(SYNC_STATE==='saving'&&waitN<100){
+    while(saving&&waitN<100){await new Promise(function(r){setTimeout(r,150);});waitN++;}
+    await serverSave();
+  }
   toast(SYNC_STATE==='ok'?'서버에 저장했어요':'저장하지 못했어요 · 이 기기에 저장돼 있어요');
 }
 
