@@ -94,10 +94,11 @@ td.oc.tot{background:#eceff3}
 #toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:rgba(30,30,30,.92);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:60;display:none;max-width:86%;text-align:center}
 /* ---------- 접근 잠금 · 서버 동기화 · 변경 기록 ---------- */
 .hide{display:none!important}
-.top{gap:6px}
+.top{gap:6px;flex-wrap:wrap;row-gap:6px}
 .top h1{font-size:16px;white-space:nowrap}
-.topbtns{display:flex;gap:5px;flex:0 0 auto}
+.topbtns{display:flex;gap:5px;flex:0 0 auto;margin-left:auto}
 .topbtns button{padding:7px 9px;font-size:12.5px;white-space:nowrap;line-height:1.1}
+#syncTxt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .syncbar{display:flex;align-items:center;gap:6px;padding:6px 14px;font-size:12px;color:#4b5866;background:#e3e9f0;border-bottom:1px solid #d3dbe5}
 .syncbar .dot{width:8px;height:8px;border-radius:50%;background:#9aa5b1;flex:0 0 auto}
 .syncbar.ok .dot{background:#2e9e5b}.syncbar.saving .dot{background:#e0a108}.syncbar.err .dot{background:#c0392b}
