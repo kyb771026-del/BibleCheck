@@ -355,7 +355,10 @@ function openDate(iso){
   if(!r.s1)r.s1={};['leader','prayer','preacher','song','songLeader','scripture','sermonTitle'].forEach(function(k){if(typeof r.s1[k]!=='string')r.s1[k]='';});
   if(!r.tp)r.tp={};['tm','tf','pm','pf','note','o1','o2','o3'].forEach(function(k){if(typeof r.tp[k]!=='string')r.tp[k]='';});
   if(typeof r.lastVerse!=='string')r.lastVerse='';
-  (r.classes||[]).forEach(function(c){if(typeof c.note!=='string')c.note='';c.vauto=!!c.vauto;});
+  (r.classes||[]).forEach(function(c){
+    ['name','rm','rf','am','af','xm','xf','verse'].forEach(function(k){if(typeof c[k]!=='string')c[k]=(c[k]==null?'':String(c[k]));});
+    if(typeof c.note!=='string')c.note='';c.vauto=!!c.vauto;
+  });
   cur=r;cur.date=iso;
   fillAll();
   showRecMeta(iso);
