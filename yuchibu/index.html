@@ -127,8 +127,8 @@ body.locked{overflow:hidden}
 .gwait p{font-size:14px;color:#4b5866;line-height:1.6;margin:6px 0 0}
 .gwait .who{font-weight:800;color:var(--pri);font-size:16px}
 .gfoot{margin-top:16px;font-size:12px;color:#8b95a3;text-align:center;line-height:1.5}
-.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:55}
-.ov .sheet{max-height:86vh}
+.ovl{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:55}
+.ovl .sheet{max-height:86vh}
 /* 잠금 화면(게이트 z80)과 다른 대화상자 위에 오도록 */
 #hist,#adm{z-index:90}
 #modal{z-index:95}
@@ -246,7 +246,7 @@ body.locked{overflow:hidden}
   </div>
 </div>
 
-<div id="hist" class="ov hide">
+<div id="hist" class="ovl hide">
   <div class="sheet">
     <h2>🕒 변경 기록 <button type="button" id="histClose">닫기</button></h2>
     <div class="hfilter"><input type="date" id="hFrom"><span>~</span><input type="date" id="hTo"><button type="button" id="hSearch">조회</button><button type="button" id="hReset">전체</button></div>
@@ -254,7 +254,7 @@ body.locked{overflow:hidden}
   </div>
 </div>
 
-<div id="adm" class="ov hide">
+<div id="adm" class="ovl hide">
   <div class="sheet">
     <h2>🔐 관리자 <button type="button" id="admClose">닫기</button></h2>
     <div id="admLogin">
