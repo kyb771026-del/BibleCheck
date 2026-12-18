@@ -94,6 +94,8 @@ td.oc.tot{background:#eceff3}
 #toast{position:fixed;left:50%;bottom:100px;transform:translateX(-50%);background:rgba(30,30,30,.92);color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:60;display:none;max-width:86%;text-align:center}
 /* ---------- 접근 잠금 · 서버 동기화 · 변경 기록 ---------- */
 .hide{display:none!important}
+.actions{gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom))}
+.actions button{font-size:14.5px;padding:0 6px;white-space:nowrap}
 .top{gap:6px;flex-wrap:wrap;row-gap:6px}
 .top h1{font-size:16px;white-space:nowrap}
 .topbtns{display:flex;gap:5px;flex:0 0 auto;margin-left:auto}
@@ -205,6 +207,7 @@ body.locked{overflow:hidden}
 </main>
 
 <footer class="actions">
+  <button id="btnServer">☁️ 저장</button>
   <button class="p" id="btnSave">💾 PDF로 저장</button>
   <button id="btnBlank">📄 빈 양식 PDF</button>
 </footer>
@@ -274,7 +277,7 @@ var DEFAULT_CLASSES=['7세반','6세반','5세반','4세반','3세이하반','�
 var KEY='kids_minutes_v1';
 var BACKEND_URL='';   /* 배포된 Apps Script 웹 앱 주소(…/exec) */
 var LS_TOKEN='kids_minutes_token_v2';
-var SESSION=null,ADMIN=null,META={},saving=false,saveTimer=null,pendingSave=false,WAITCTX=null;
+var SESSION=null,ADMIN=null,META={},saving=false,saveTimer=null,pendingSave=false,WAITCTX=null,SYNC_STATE='';
 var WD=['일','월','화','수','목','금','토'];
 var BUL='\u25CB';
 
@@ -963,6 +966,7 @@ function api(action,payload){
 }
 function syncSet(kind,text){
   var b=$('syncbar');if(!b)return;
+  SYNC_STATE=kind||'';
   b.className='syncbar'+(kind?' '+kind:'');
   $('syncTxt').textContent=text;
 }
@@ -1389,8 +1393,20 @@ async function boot(){
   showGate('login');
 }
 
+/* ---- 명시적 저장 ---- */
+async function saveNow(){
+  if(!SESSION){toast('로그인이 필요해요');return;}
+  if(!cur||!cur.date)return;
+  if(!hasContent(cur)&&!META[cur.date]){toast('내용을 입력하면 저장돼요');return;}
+  persist();
+  clearTimeout(saveTimer);
+  await serverSave();
+  toast(SYNC_STATE==='ok'?'서버에 저장했어요':'저장하지 못했어요 · 이 기기에 저장돼 있어요');
+}
+
 /* ---- 이벤트 연결 ---- */
 function bindExtra(){
+  $('btnServer').onclick=saveNow;
   $('tabLogin').onclick=function(){setGateTab('login');};
   $('tabJoin').onclick=function(){setGateTab('join');};
   $('btnLogin').onclick=doLogin;
@@ -1416,8 +1432,7 @@ function bindExtra(){
     $('adm').classList.add('hide');
     showGate('login');
   };
-  $('btnHist').onclick=openHistory;
-  $('histClose').onclick=function(){$('hist').classList.add('hide');};
+  $('btnHist').onclick=openHistory;  $('histClose').onclick=function(){$('hist').classList.add('hide');};
   $('hSearch').onclick=loadHistory;
   $('hReset').onclick=function(){$('hFrom').value='';$('hTo').value='';loadHistory();};
   $('histList').onclick=function(e){
