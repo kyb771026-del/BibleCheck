@@ -75,6 +75,8 @@ td.oc.tot{background:#eceff3}
 .actions button{flex:1;height:48px;border-radius:12px;font-size:16px;font-weight:700;border:1.5px solid var(--pri);background:#fff;color:var(--pri)}
 .actions button.p{background:var(--pri);color:#fff}
 .actions button:active{opacity:.8}
+#btnExit{border-color:#c9d1db;color:#33415a;background:#f7f9fb}
+#btnExit:disabled{opacity:.6}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:50}
 #modal.on{display:flex}
 .sheet{background:#fff;width:100%;max-width:620px;max-height:78vh;border-radius:18px 18px 0 0;display:flex;flex-direction:column}
@@ -129,10 +131,20 @@ body.locked{overflow:hidden}
 .gfoot{margin-top:16px;font-size:12px;color:#8b95a3;text-align:center;line-height:1.5}
 .ovl{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:55}
 .ovl .sheet{max-height:86vh}
+/* 종료 화면 */
+.exited{position:fixed;inset:0;z-index:120;background:linear-gradient(160deg,#244a6f,#2f5d8a 55%,#3b719f);display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+.exited .ecard{background:#fff;border-radius:16px;width:100%;max-width:360px;padding:26px 20px 22px;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.exited .icon{font-size:40px;line-height:1}
+.exited h2{font-size:18px;color:var(--pri);margin:12px 0 8px}
+.exited p{font-size:13.5px;color:#66717f;line-height:1.6;margin:0}
+.exited .ebtns{margin-top:20px;display:flex;flex-direction:column;gap:8px}
+.exited button{height:46px;border-radius:12px;font-size:15px;font-weight:700}
+.exited button.again{background:var(--pri);color:#fff;border:0}
+.exited button.shut{background:#fff;color:var(--pri);border:1.5px solid var(--pri)}
 /* 잠금 화면(게이트 z80)과 다른 대화상자 위에 오도록 */
 #hist,#adm{z-index:90}
 #modal{z-index:95}
-#toast{z-index:100}
+#toast{z-index:130}
 .tag{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:2px 6px;margin-right:6px;vertical-align:1px}
 .tag.create{background:#e3f2e9;color:#1f7a45}.tag.update{background:#e6eef8;color:#2f5d8a}.tag.delete{background:#fdecea;color:#a02b22}
 .hfilter{display:flex;gap:6px;align-items:center;padding:10px 12px;border-bottom:1px solid #eef0f3;flex-wrap:wrap}
@@ -213,7 +225,7 @@ body.locked{overflow:hidden}
 <footer class="actions">
   <button id="btnServer">☁️ 저장</button>
   <button class="p" id="btnSave">💾 PDF로 저장</button>
-  <button id="btnBlank">📄 빈 양식 PDF</button>
+  <button id="btnExit">🚪 종료</button>
 </footer>
 </div>
 
@@ -271,6 +283,18 @@ body.locked{overflow:hidden}
   </div>
 </div>
 
+<div id="exited" class="exited hide">
+  <div class="ecard">
+    <div class="icon">🚪</div>
+    <h2>일지를 종료했어요</h2>
+    <p id="exitDesc">저장한 내용은 서버에 보관돼 있어요.<br>다시 쓰시려면 로그인해 주세요.</p>
+    <div class="ebtns">
+      <button type="button" class="again" id="btnExitLogin">다시 로그인</button>
+      <button type="button" class="shut" id="btnExitWindow">창 닫기</button>
+    </div>
+  </div>
+</div>
+
 <div id="modal"></div>
 <div id="toast"></div>
 
@@ -282,6 +306,7 @@ var KEY='kids_minutes_v1';
 var BACKEND_URL='https://script.google.com/macros/s/AKfycbxIxcrjfxHzvNcxZbr7QXmLZpkfq2OKDdL-W4HWldCtwpr3dvEgTQVsaMjXk8ZCRILAng/exec';   /* 배포된 Apps Script 웹 앱 주소(…/exec) */
 var LS_TOKEN='kids_minutes_token_v2';
 var SESSION=null,ADMIN=null,META={},saving=false,saveTimer=null,pendingSave=false,WAITCTX=null,SYNC_STATE='';
+var DIRTY=false,CHANGE_SEQ=0;   /* 서버에 아직 올리지 못한 입력이 있는지 */
 var WD=['일','월','화','수','목','금','토'];
 var BUL='\u25CB';
 
@@ -512,6 +537,7 @@ function normBullets(ta,inputType){
 /* ---------- events ---------- */
 document.addEventListener('input',function(e){
   var t=e.target;if(!cur)return;
+  DIRTY=true;CHANGE_SEQ++;
   if(t.id==='recorder'){cur.recorder=t.value;db.recorder=t.value;schedPersist();return;}
   if(t.id==='date')return;
   if(t.hasAttribute('data-k')){setPath(t.getAttribute('data-k'),t.value);schedPersist();return;}
@@ -538,7 +564,7 @@ document.addEventListener('input',function(e){
 document.addEventListener('compositionend',function(e){
   var t=e.target;
   if(t&&t.hasAttribute&&t.hasAttribute('data-bullet')){
-    setTimeout(function(){normBullets(t,null);cur[t.getAttribute('data-bullet')]=t.value;fitTA(t);schedPersist();},0);
+    setTimeout(function(){normBullets(t,null);cur[t.getAttribute('data-bullet')]=t.value;fitTA(t);DIRTY=true;CHANGE_SEQ++;schedPersist();},0);
   }
 });
 document.addEventListener('focusin',function(e){
@@ -958,7 +984,6 @@ function exportPDF(blank){
   }catch(err){toast('PDF 만들기에 실패했어요: '+err.message);}
 }
 $('btnSave').onclick=function(){exportPDF(false);};
-$('btnBlank').onclick=function(){exportPDF(true);};
 window.__drawPages=drawPages;window.__getCur=function(){return cur;};window.__setCur=function(r){cur=r;fillAll();};
 
 /* ================= 접근 잠금 · 서버 연동 · 변경 기록 ================= */
@@ -1179,9 +1204,11 @@ async function serverSave(){
   syncSet('saving','서버에 저장하는 중…');
   var data=JSON.parse(JSON.stringify(cur));
   var ver=META[date]?META[date].version:0;
+  var seq=CHANGE_SEQ;
   try{
     var r=await api('saveRecord',{token:SESSION.token,date:date,data:data,version:ver});
     if(r&&r.ok){
+      if(seq===CHANGE_SEQ)DIRTY=false;
       META[date]={version:r.version,updated_at:r.updated_at,updated_by:r.updated_by};
       syncSet('ok','서버 저장됨 · '+(r.updated_by||SESSION.name)+' · '+(r.updated_at||''));
     }else if(r&&r.error==='conflict'){
@@ -1418,9 +1445,73 @@ async function saveNow(){
   toast(SYNC_STATE==='ok'?'서버에 저장했어요':'저장하지 못했어요 · 이 기기에 저장돼 있어요');
 }
 
+/* ---- 종료 ---- */
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+/* 서버에 아직 올리지 못한 내용을 먼저 저장한다. 실패하면 {ok:false} */
+async function flushBeforeEnd(){
+  if(!SESSION||!cur||!cur.date)return {ok:true};
+  if(!DIRTY)return {ok:true};      /* 바뀐 내용이 없으면 서버에 묻지 않는다 */
+  clearTimeout(saveTimer);
+  var waitN=0;
+  while(saving&&waitN<40){await sleep(150);waitN++;}
+  await serverSave();
+  if(!SESSION)return {ok:true};   /* 승인이 해제된 경우: 이미 로그인 화면으로 돌아감 */
+  return {ok:SYNC_STATE!=='err'};
+}
+async function endSession(){
+  if(SESSION){try{await api('logout',{token:SESSION.token});}catch(e){}}
+  logoutLocal();ADMIN=null;
+}
+function showExitScreen(){
+  $('gate').classList.add('hide');
+  $('app').classList.add('hide');
+  $('exited').classList.remove('hide');
+  document.body.classList.add('locked');
+  window.scrollTo(0,0);
+}
+function reopenLogin(){
+  $('exited').classList.add('hide');
+  document.body.classList.remove('locked');
+  showGate('login');
+}
+function resetExitBtn(){
+  var b=$('btnExit');if(!b)return;
+  b.disabled=false;b.textContent=b.getAttribute('data-lb')||'🚪 종료';
+}
+var exiting=false;
+async function doExit(){
+  if(exiting)return;
+  exiting=true;
+  var b=$('btnExit');
+  if(b){if(!b.getAttribute('data-lb'))b.setAttribute('data-lb',b.textContent);b.disabled=true;b.textContent='종료 중…';}
+  persist();
+  var r={ok:true};
+  try{r=await flushBeforeEnd();}catch(e){r={ok:false};}
+  if(!r.ok){
+    var go=await confirmBox('일지를 서버에 저장하지 못했어요.\n이 기기에만 저장된 상태로 종료할까요?','이대로 종료');
+    if(!go){exiting=false;resetExitBtn();return;}
+  }
+  try{await endSession();}catch(e){logoutLocal();}
+  /* 브라우저가 허용하면 창을 닫고, 막히면 종료 화면으로 알린다 */
+  try{window.close();}catch(e){}
+  await sleep(280);
+  showExitScreen();
+  exiting=false;
+  resetExitBtn();
+}
+function tryCloseWindow(){
+  try{window.close();}catch(e){}
+  setTimeout(function(){
+    if(!$('exited').classList.contains('hide'))toast('브라우저에서는 창을 닫을 수 없어요. 탭의 ✕를 눌러 주세요.');
+  },300);
+}
+
 /* ---- 이벤트 연결 ---- */
 function bindExtra(){
   $('btnServer').onclick=saveNow;
+  $('btnExit').onclick=doExit;
+  $('btnExitLogin').onclick=reopenLogin;
+  $('btnExitWindow').onclick=tryCloseWindow;
   $('tabLogin').onclick=function(){setGateTab('login');};
   $('tabJoin').onclick=function(){setGateTab('join');};
   $('btnLogin').onclick=doLogin;
@@ -1441,8 +1532,10 @@ function bindExtra(){
   };
   $('btnLogout').onclick=async function(){
     if(!await confirmBox('이 기기에서 로그아웃할까요?','로그아웃'))return;
-    if(SESSION){try{await api('logout',{token:SESSION.token});}catch(e){}}
-    logoutLocal();ADMIN=null;
+    var r={ok:true};
+    try{r=await flushBeforeEnd();}catch(e){r={ok:false};}
+    if(!r.ok&&!await confirmBox('일지를 서버에 저장하지 못했어요.\n이 기기에만 저장된 상태로 로그아웃할까요?','이대로 로그아웃'))return;
+    await endSession();
     $('adm').classList.add('hide');
     showGate('login');
   };
