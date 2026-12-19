@@ -138,9 +138,8 @@ body.locked{overflow:hidden}
 .exited h2{font-size:18px;color:var(--pri);margin:12px 0 8px}
 .exited p{font-size:13.5px;color:#66717f;line-height:1.6;margin:0}
 .exited .ebtns{margin-top:20px;display:flex;flex-direction:column;gap:8px}
-.exited button{height:46px;border-radius:12px;font-size:15px;font-weight:700}
+.exited button{width:100%;height:46px;border-radius:12px;font-size:15px;font-weight:700}
 .exited button.again{background:var(--pri);color:#fff;border:0}
-.exited button.shut{background:#fff;color:var(--pri);border:1.5px solid var(--pri)}
 /* 잠금 화면(게이트 z80)과 다른 대화상자 위에 오도록 */
 #hist,#adm{z-index:90}
 #modal{z-index:95}
@@ -287,10 +286,9 @@ body.locked{overflow:hidden}
   <div class="ecard">
     <div class="icon">🚪</div>
     <h2>일지를 종료했어요</h2>
-    <p id="exitDesc">저장한 내용은 서버에 보관돼 있어요.<br>다시 쓰시려면 로그인해 주세요.</p>
+    <p id="exitDesc">저장한 내용은 서버에 보관돼 있고 로그아웃도 완료됐어요.<br>이제 브라우저 탭을 닫으셔도 돼요.</p>
     <div class="ebtns">
       <button type="button" class="again" id="btnExitLogin">다시 로그인</button>
-      <button type="button" class="shut" id="btnExitWindow">창 닫기</button>
     </div>
   </div>
 </div>
@@ -1492,18 +1490,13 @@ async function doExit(){
     if(!go){exiting=false;resetExitBtn();return;}
   }
   try{await endSession();}catch(e){logoutLocal();}
-  /* 브라우저가 허용하면 창을 닫고, 막히면 종료 화면으로 알린다 */
+  /* 브라우저가 허용하면 창을 닫고(인앱 브라우저/WebView 호환 시도 포함), 막히면 종료 화면으로 알린다 */
   try{window.close();}catch(e){}
+  try{window.open('','_self');window.close();}catch(e){}
   await sleep(280);
   showExitScreen();
   exiting=false;
   resetExitBtn();
-}
-function tryCloseWindow(){
-  try{window.close();}catch(e){}
-  setTimeout(function(){
-    if(!$('exited').classList.contains('hide'))toast('브라우저에서는 창을 닫을 수 없어요. 탭의 ✕를 눌러 주세요.');
-  },300);
 }
 
 /* ---- 이벤트 연결 ---- */
@@ -1511,7 +1504,6 @@ function bindExtra(){
   $('btnServer').onclick=saveNow;
   $('btnExit').onclick=doExit;
   $('btnExitLogin').onclick=reopenLogin;
-  $('btnExitWindow').onclick=tryCloseWindow;
   $('tabLogin').onclick=function(){setGateTab('login');};
   $('tabJoin').onclick=function(){setGateTab('join');};
   $('btnLogin').onclick=doLogin;
