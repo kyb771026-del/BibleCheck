@@ -817,7 +817,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
       </div>
       <div class="mpreview" id="rpPreview"></div>
       <input type="text" id="rpWrong" maxlength="200" placeholder="고칠 부분 (본문에서 선택해 오면 자동으로 들어가요)">
-      <input type="text" id="rpRight" maxlength="200" placeholder="바르게 고친 글 (여기서 직접 고쳐 쓰세요)">
+      <input type="text" id="rpRight" maxlength="200" placeholder="바르게 고친 글 (삭제하려면 비워 두세요)">
       <textarea id="rpNote" rows="2" maxlength="500" placeholder="추가 설명 (선택)"></textarea>
       <button class="btn" id="rpSend">📮 제보 보내기</button>
       <button class="btn ghost" id="rpCloseBtn">닫기</button>
@@ -2778,7 +2778,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-20 v8';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-20 v9';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
@@ -2806,6 +2806,7 @@ function repUnit(b){ return b === '시편' ? '편' : '장'; }
 function repLoc(r){ return r.book + ' ' + r.chapter + repUnit(r.book) + (r.verse ? ' ' + r.verse + '절' : ''); }
 function repDiff(r){
   if(!r.wrong && !r.right) return '';
+  if(r.wrong && !r.right) return '<div class="rpdiff">잘못: ‘' + escapeHtml(r.wrong) + '’ → (삭제)</div>';   // 바른 글을 비워 보낸 삭제 제보
   return '<div class="rpdiff">' + (r.wrong ? '잘못: ‘' + escapeHtml(r.wrong) + '’' : '') + (r.right ? (r.wrong ? ' → ' : '') + '바른: ‘' + escapeHtml(r.right) + '’' : '') + '</div>';
 }
 function repDate(s){ const d = new Date(s); return isNaN(d) ? '' : d.toLocaleDateString('ko-KR'); }
@@ -2840,7 +2841,7 @@ function localApi(action, d){
     const mine = db.reports.filter(r=>r.deviceId === d.deviceId);
     return res({ ok:true, reports:mine, xp:mine.filter(r=>r.status === 'approved').reduce((s,r)=>s + (r.xp || 0), 0) });
   }
-  if(action === 'patches') return res({ ok:true, patches:db.reports.filter(r=>r.status === 'approved' && r.apply && r.wrong && r.right).map(r=>({ id:r.id, book:r.book, chapter:r.chapter, verse:r.verse || null, wrong:r.wrong, right:r.right })) });
+  if(action === 'patches') return res({ ok:true, patches:db.reports.filter(r=>r.status === 'approved' && r.apply && r.wrong && r.wrong !== (r.right || '')).map(r=>({ id:r.id, book:r.book, chapter:r.chapter, verse:r.verse || null, wrong:r.wrong, right:r.right || '' })) });
   const sg = lsGet('bibleAppSuggestLocal', { list:[] });
   const saveSg = ()=> lsSet('bibleAppSuggestLocal', sg);
   if(action === 'suggest'){
@@ -2861,7 +2862,7 @@ function localApi(action, d){
   if(action === 'adminDecide'){
     r.status = d.status;
     r.xp = d.status === 'approved' ? Math.max(0, Math.min(1000, parseInt(d.xp, 10) || 0)) : 0;
-    r.apply = d.status === 'approved' && !!d.apply && !!r.wrong && !!r.right && r.wrong !== r.right;
+    r.apply = d.status === 'approved' && !!d.apply && !!r.wrong && r.wrong !== (r.right || '');   // 바른 글이 비어도(삭제 제보) 반영할 수 있어요
     r.reason = d.status === 'rejected' ? String(d.reason || '').slice(0,100) : '';
     r.decidedAt = d.status === 'pending' ? '' : new Date().toISOString();
     save(); return res({ ok:true, report:r });
@@ -3339,7 +3340,7 @@ function lineRangeAt(text, i){
   return { start:pos, end:pos + lines[i].length, line:i };
 }
 // 이 절이 지금 본문 어느 줄인지 찾는다. 절 번호 자체가 고쳐져 첫 숫자가 바뀐 절은
-// 적용 기록(patchState.applied)에 남긴 줄 위치로 찾는다.
+// 적용 기록(patchState.applied)에 남긴 줄 위치로 찾는다. (삭제로 줄이 통째로 사라진 절은 찾지 않는다)
 function verseLineFor(book, chapter, verse){
   const text = bible[book] && bible[book][chapter];
   if(typeof text !== 'string' || !verse) return null;
@@ -3351,23 +3352,103 @@ function verseLineFor(book, chapter, verse){
       const a = ap[id];
       if(!a || a.book !== book || Number(a.chapter) !== Number(chapter) || Number(a.verse) !== Number(verse) || typeof a.line !== 'number') continue;
       const lr = lineRangeAt(text, a.line);
-      if(lr && text.slice(lr.start, lr.end).indexOf(a.right) >= 0) return lr;
+      if(!lr) continue;
+      const lineTxt = text.slice(lr.start, lr.end);
+      if(a.right ? lineTxt.indexOf(a.right) >= 0 : !!(a.undo && a.undo.kind === 'line-edit')) return lr;
     }
   }
   return null;
 }
-function replaceInVerse(book, chapter, verse, from, to){
+// 치환·삭제를 한 절(또는 장) 안에 적용하고, 되돌리기에 쓸 기록(undo)을 함께 돌려준다.
+function replaceInVerseEx(book, chapter, verse, from, to){
   const text = bible[book] && bible[book][chapter];
-  if(typeof text !== 'string' || !from) return false;
+  if(typeof text !== 'string' || !from) return null;
+  to = (to == null) ? '' : String(to);
   let start = 0, end = text.length;
-  if(verse){ const r = verseLineFor(book, chapter, verse); if(!r) return false; start = r.start; end = r.end; }
+  if(verse){ const r = verseLineFor(book, chapter, verse); if(!r) return null; start = r.start; end = r.end; }
   const seg = text.slice(start, end);
-  if(to.indexOf(from) >= 0 && seg.indexOf(to) >= 0) return false;      // ‘하나님’→‘하나님께서’처럼 고친 글에 원래 글이 들어 있을 때 중복 적용 방지
+  if(to && to.indexOf(from) >= 0 && seg.indexOf(to) >= 0) return null;      // ‘하나님’→‘하나님께서’처럼 고친 글에 원래 글이 들어 있을 때 중복 적용 방지
   const i = seg.indexOf(from);
-  if(i < 0) return false;
-  if(!verse && seg.indexOf(from, i + 1) >= 0) return false;            // 절 번호가 없는 제보는 장 안에서 딱 한 곳일 때만 고침
-  bible[book][chapter] = text.slice(0, start + i) + to + text.slice(start + i + from.length);
+  if(i < 0) return null;
+  if(!verse && seg.indexOf(from, i + 1) >= 0) return null;            // 절 번호가 없는 제보는 장 안에서 딱 한 곳일 때만 고침
+  const abs = start + i;
+  const lStart = text.lastIndexOf('\n', abs - 1) + 1;
+  let lEnd = text.indexOf('\n', abs + from.length);
+  if(lEnd < 0) lEnd = text.length;
+  const lineSeg = text.slice(lStart, lEnd);
+  const inLine = abs - lStart;
+  const lineNo = text.slice(0, lStart).split('\n').length - 1;
+  const singleLine = !/\n/.test(from) && abs + from.length <= lEnd;
+  if(!to && singleLine){
+    // 삭제 제보(바른 글이 비어 있음): 앞뒤 공백을 정리하고, 줄이 완전히 비면 빈 줄까지 지운다.
+    const before = lineSeg.slice(0, inLine), after = lineSeg.slice(inLine + from.length);
+    const hadSpaceBefore = /\s$/.test(before), hadSpaceAfter = /^\s/.test(after);
+    const b = before.replace(/\s+$/, ''), a = after.replace(/^\s+/, '');
+    if(!b && !a){
+      const lines = text.split('\n');
+      lines.splice(lineNo, 1);
+      return { text: lines.join('\n'), line: lineNo, undo: { kind:'line-removed', line: lineNo, before: lineSeg } };
+    }
+    const newLine = !b ? a : (!a ? b : b + ((hadSpaceBefore || hadSpaceAfter) ? ' ' : '') + a);
+    return { text: text.slice(0, lStart) + newLine + text.slice(lEnd), line: lineNo,
+             undo: { kind:'line-edit', line: lineNo, before: lineSeg, after: newLine } };
+  }
+  const newLine = singleLine ? lineSeg.slice(0, inLine) + to + lineSeg.slice(inLine + from.length) : null;
+  return { text: text.slice(0, abs) + to + text.slice(abs + from.length), line: lineNo,
+           undo: singleLine ? { kind:'line-edit', line: lineNo, before: lineSeg, after: newLine } : null };
+}
+function replaceInVerse(book, chapter, verse, from, to){
+  const ex = replaceInVerseEx(book, chapter, verse, from, to);
+  if(!ex) return false;
+  bible[book][chapter] = ex.text;
   return true;
+}
+// 승인 취소(되돌리기·삭제)된 수정을 적용 기록(patchState.applied)의 undo 정보로 되돌린다.
+function revertApplied(a){
+  if(!a) return false;
+  const text = bible[a.book] && bible[a.book][a.chapter];
+  if(typeof text !== 'string') return false;
+  const u = a.undo;
+  if(u && (u.kind === 'line-edit' || u.kind === 'line-removed')){
+    const lines = text.split('\n');
+    if(u.kind === 'line-removed'){
+      // 통째로 지웠던 절 줄을 원래 절 번호 자리에 다시 넣는다.
+      let at = -1;
+      const vnum = parseInt(a.verse, 10);
+      if(vnum){ for(let k=0; k<lines.length; k++){ const m = lines[k].match(/^\s*(\d+)(?:[\s.\)]|$)/); if(m && parseInt(m[1], 10) > vnum){ at = k; break; } } }
+      if(at < 0 && typeof u.line === 'number') at = Math.min(u.line, lines.length);
+      if(at < 0) at = lines.length;
+      lines.splice(at, 0, u.before);
+      bible[a.book][a.chapter] = lines.join('\n');
+      return true;
+    }
+    const before = String(u.before == null ? '' : u.before), after = String(u.after == null ? '' : u.after);
+    if(typeof u.line === 'number' && lines[u.line] === after){ lines[u.line] = before; bible[a.book][a.chapter] = lines.join('\n'); return true; }
+    // 줄 앞뒤에 다른 수정이 더해진 경우: 고친 줄 전체를 찾아 원래 줄로 되돌린다.
+    { const hits = []; lines.forEach((l, k)=>{ if(l.indexOf(after) >= 0) hits.push(k); });
+      if(hits.length === 1){ lines[hits[0]] = lines[hits[0]].replace(after, before); bible[a.book][a.chapter] = lines.join('\n'); return true; } }
+    // 같은 줄의 다른 부분까지 함께 고쳐진 경우: 달라진 부분만 찾아 되돌린다.
+    let P = 0; while(P < before.length && P < after.length && before[P] === after[P]) P++;
+    let S = 0; while(S < before.length - P && S < after.length - P && before[before.length - 1 - S] === after[after.length - 1 - S]) S++;
+    const removed = before.slice(P, before.length - S), added = after.slice(P, after.length - S);
+    if(!removed && !added) return false;
+    let idx = -1;
+    if(P > 0){ const head = after.slice(0, P), hits = []; lines.forEach((l, k)=>{ if(l.indexOf(head) >= 0) hits.push(k); }); if(hits.length === 1) idx = hits[0]; }
+    if(idx < 0){ const vl = a.verse ? verseLineFor(a.book, a.chapter, a.verse) : null; if(vl) idx = vl.line; }
+    if(idx < 0 && typeof u.line === 'number' && u.line >= 0 && u.line < lines.length) idx = u.line;
+    if(idx < 0 || idx >= lines.length) return false;
+    const cur = lines[idx];
+    let pos = -1;
+    if(added){ const p = cur.indexOf(added); if(p >= 0) pos = p; }
+    if(pos < 0 && P > 0){ const head = after.slice(0, P), p = cur.indexOf(head); if(p >= 0) pos = p + head.length; }
+    if(pos < 0 && S > 0){ const tail = after.slice(after.length - S), p = cur.indexOf(tail); if(p >= 0) pos = Math.max(0, p - added.length); }
+    if(pos < 0) pos = Math.min(P, cur.length);
+    if(added && cur.slice(pos, pos + added.length) === added) lines[idx] = cur.slice(0, pos) + removed + cur.slice(pos + added.length);
+    else lines[idx] = cur.slice(0, pos) + removed + cur.slice(pos);
+    bible[a.book][a.chapter] = lines.join('\n');
+    return true;
+  }
+  return replaceInVerse(a.book, a.chapter, a.verse, a.right, a.wrong);
 }
 function applyPatches(quiet){
   if(window.__patching) return 0;
@@ -3381,7 +3462,7 @@ function applyPatches(quiet){
     Object.keys(patchState.applied).forEach(id=>{                       // 관리자가 되돌리거나 삭제한 수정은 원래 글로 되돌림
       if(!ids.has(id)){
         const a = patchState.applied[id], key = a.book + '|' + a.chapter;
-        if(replaceInVerse(a.book, a.chapter, a.verse, a.right, a.wrong)){ changed++; touched.add(key); }
+        if(revertApplied(a)){ changed++; touched.add(key); }
         delete patchState.applied[id];
         const c = patchState.chap[key], cur = bible[a.book] && bible[a.book][a.chapter];
         if(c){ c.ids = c.ids.filter(x=>x !== id); if(typeof cur === 'string') c.h = hashStr(cur); else delete patchState.chap[key]; }
@@ -3394,12 +3475,16 @@ function applyPatches(quiet){
       const text = bible[f.book] && bible[f.book][f.chapter];
       if(typeof text !== 'string') return;                                // 이 장의 본문이 아직 없으면 본문을 올릴 때 적용돼요
       let c = patchState.chap[key];
-      if(!c || c.h !== hashStr(text)) c = patchState.chap[key] = { h:'', ids:[] };   // 본문을 새로 올렸거나 바뀐 경우 → 처음부터 다시 반영
+      if(!c || c.h !== hashStr(text)){
+        c = patchState.chap[key] = { h:'', ids:[] };   // 본문을 새로 올렸거나 바뀐 경우 → 처음부터 다시 반영
+        Object.keys(patchState.applied).forEach(id=>{ const a = patchState.applied[id]; if(a && a.book === f.book && Number(a.chapter) === Number(f.chapter)) delete patchState.applied[id]; });   // 바뀐 본문에는 예전 되돌리기 기록이 맞지 않아요
+      }
       byChapter[key].forEach(p=>{
         if(c.ids.indexOf(p.id) >= 0) return;                              // 이 본문에는 이미 처리한 수정
-        const lr = p.verse ? verseLineFor(p.book, p.chapter, p.verse) : null;   // 수정 전에 이 절의 줄 위치를 기억해 둔다
-        if(replaceInVerse(p.book, p.chapter, p.verse, p.wrong, p.right)){
-          patchState.applied[p.id] = { book:p.book, chapter:p.chapter, verse:p.verse, wrong:p.wrong, right:p.right, line: lr ? lr.line : null };
+        const ex = replaceInVerseEx(p.book, p.chapter, p.verse, p.wrong, p.right);   // 수정 전에 이 절의 줄 위치와 되돌리기 정보를 기억해 둔다
+        if(ex){
+          bible[p.book][p.chapter] = ex.text;
+          patchState.applied[p.id] = { book:p.book, chapter:p.chapter, verse:p.verse, wrong:p.wrong, right:p.right, line: ex.line, undo: ex.undo || null };
           changed++; touched.add(key);
         }
         c.ids.push(p.id);
@@ -3494,7 +3579,7 @@ document.getElementById('hlfix').onclick = ()=>{
 // ---------- 사이트 개선 요청 ----------
 let adminSug = [], mySug = [];
 const SG_LABEL = { open:'📨 접수됨', doing:'🛠 반영 중', done:'✅ 반영 완료', hold:'⏸ 보류' };
-function patchable(r){ return !!(r.wrong && r.right && r.wrong !== r.right); }
+function patchable(r){ return !!(r.wrong && r.wrong !== (r.right || '')); }
 function renderMySug(){
   const el = document.getElementById('sgList'); if(!el) return;
   const arr = (mySug || []).slice().sort((a,b)=> String(b.createdAt).localeCompare(String(a.createdAt)));
