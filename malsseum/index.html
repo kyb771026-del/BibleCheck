@@ -297,6 +297,11 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .mrow input{ width:72px; }
   .mrow select,.mrow input,.mform textarea{ padding:9px 8px; border:1px solid var(--line); border-radius:6px; font-size:0.9rem; font-family:inherit; }
   .mpreview{ font-family:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',serif; font-size:0.85rem; color:var(--ink-soft); min-height:1.2em; }
+  #memoQuote{ display:none; align-items:flex-start; gap:8px; background:var(--paper-deep); border-left:4px solid var(--gilt); border-radius:6px; padding:8px 10px; font-family:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',serif; font-size:0.86rem; color:var(--ink); line-height:1.55; }
+  #memoQuote.show{ display:flex; }
+  #memoQuote .mqtext{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  #memoQuote .mqclear{ flex:0 0 auto; width:24px; height:24px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--ink-soft); font-size:0.72rem; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; }
+  .mitem .mquote{ margin:4px 0 2px; padding:4px 10px; border-left:3px solid var(--gilt-soft); background:var(--paper-deep); border-radius:0 6px 6px 0; font-family:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',serif; font-size:0.85rem; color:var(--ink-soft); white-space:pre-wrap; overflow-wrap:anywhere; }
   .mhead{ margin:18px 2px 0; font-size:0.85rem; color:var(--ink-soft); font-weight:600; }
   .mitem{ background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin-top:10px; }
   .mitem .mloc{ font-family:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',serif; font-weight:600; color:var(--head); font-size:0.92rem; }
@@ -332,6 +337,8 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   #hlbar .sw{ width:34px; height:34px; border-radius:50%; border:2px solid rgba(0,0,0,0.18); cursor:pointer; padding:0; }
   #hlbar .cnt{ font-size:0.78rem; color:var(--ink-soft); }
   #hlbar .tool{ height:32px; padding:0 12px; border-radius:16px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:0.78rem; cursor:pointer; }
+  #hlbar .tool#hlmemo{ border-color:var(--gilt); background:var(--gilt-soft); color:#2B2521; font-weight:700; }
+  @media (max-width: 420px){ #hlbar{ padding-left:10px; padding-right:10px; } #hlbar .hlrow{ gap:6px; } #hlbar .tool{ padding:0 10px; } }
   #rtxt{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   :root{ --selbg:#E9D9A6; }
   @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --selbg:#6E5B2D; } }
@@ -764,13 +771,13 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   </div>
   <div class="rbody" id="rbody">
     <h1 id="rh1"></h1>
-    <div class="sub">말씀서고 · 개역개정 · 시작 어절과 끝 어절을 차례로 탭하거나, 길게 누른 채 끌어서 범위를 고르세요. 끝 어절을 다시 끌면 범위가 늘어나요. 색을 고르면 형광펜이 저장되고, 📋 복사로 선택한 문장을 복사하거나 ✏️ 수정 제보로 오타를 직접 고쳐 보낼 수 있어요</div>
+    <div class="sub">말씀서고 · 개역개정 · 시작 어절과 끝 어절을 차례로 탭하거나, 길게 누른 채 끌어서 범위를 고르세요. 끝 어절을 다시 끌면 범위가 늘어나요. 색을 고르면 형광펜이 저장되고, 📝 메모로 선택한 어구에 메모를 남기거나 📋 복사로 선택한 문장을 복사하고 ✏️ 수정 제보로 오타를 직접 고쳐 보낼 수 있어요</div>
     <div id="rtxt"></div>
     <div class="rcheckwrap"><button class="btn" id="rcheck">✅ 읽음 체크하러 가기</button><button class="btn ghost" id="rcheckClose" title="읽기 창 닫기">닫기</button></div>
   </div>
   <div id="hlbar">
     <div class="hlrow" id="hlsw"></div>
-    <div class="hlrow"><span class="cnt" id="hlcnt"></span><button class="tool" id="hlfix">✏️ 수정 제보</button><button class="tool" id="hlcopy">📋 복사</button><button class="tool" id="hlcopyref">📋 출처 포함</button><button class="tool" id="hlerase">🧽 지우기</button><button class="tool" id="hlclear">선택 해제</button></div>
+    <div class="hlrow"><span class="cnt" id="hlcnt"></span><button class="tool" id="hlmemo">📝 메모</button><button class="tool" id="hlfix">✏️ 수정 제보</button><button class="tool" id="hlcopy">📋 복사</button><button class="tool" id="hlcopyref">📋 출처 포함</button><button class="tool" id="hlerase">🧽 지우기</button><button class="tool" id="hlclear">선택 해제</button></div>
   </div>
   <div class="rnav">
     <button id="rprev"></button>
@@ -791,6 +798,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
         <input type="number" id="memoVerse" min="1" max="200" inputmode="numeric" placeholder="절">
       </div>
       <div class="mpreview" id="memoPreview"></div>
+      <div id="memoQuote"><span class="mqtext" id="memoQuoteText"></span><button type="button" class="mqclear" id="memoQuoteClear" title="선택 어구 지우기" aria-label="선택 어구 지우기">✕</button></div>
       <textarea id="memoNote" rows="3" placeholder="내용을 적어주세요 (예: 묵상, 확인할 부분)"></textarea>
       <div class="mbtnrow"><button class="btn" id="memoAdd">노트 추가</button><button class="btn ghost" id="memoCancel" style="display:none;">수정 취소</button></div>
     </div>
@@ -1517,7 +1525,9 @@ function mergeMemos(arr){
   let n = 0;
   (Array.isArray(arr) ? arr : []).forEach(m=>{
     if(m && m.id && m.book && !memos.some(x=>x.id===m.id)){
-      memos.push({ id:String(m.id), book:String(m.book), chapter:parseInt(m.chapter)||1, verse:m.verse?parseInt(m.verse):null, note:String(m.note||''), ts:m.ts||Date.now(), edited:m.edited||null });
+      const item = { id:String(m.id), book:String(m.book), chapter:parseInt(m.chapter)||1, verse:m.verse?parseInt(m.verse):null, note:String(m.note||''), ts:m.ts||Date.now(), edited:m.edited||null };
+      if(m.quote) item.quote = String(m.quote);
+      memos.push(item);
       n++;
     }
   });
@@ -1552,6 +1562,16 @@ function updateMemoPreview(){
   const t = verseText(book, ch, v);
   el.textContent = t ? (v + '절 본문: ' + (t.length > 90 ? t.slice(0,90) + '…' : t)) : '';
 }
+// ---------- 선택한 단어·어절을 노트에 붙이기 ----------
+let memoQuote = '';
+function setMemoQuote(q){
+  memoQuote = String(q == null ? '' : q).replace(/\s+/g, ' ').trim();
+  const box = document.getElementById('memoQuote');
+  const txt = document.getElementById('memoQuoteText');
+  if(!box || !txt) return;
+  if(memoQuote){ txt.textContent = '선택 어구: “' + memoQuote + '”'; box.classList.add('show'); }
+  else { txt.textContent = ''; box.classList.remove('show'); }
+}
 // ---------- 노트 단어 검색 ----------
 let memoQuery = '';
 function memoNorm(s){ return String(s==null ? '' : s).toLowerCase().replace(/\s+/g,''); }
@@ -1559,7 +1579,7 @@ function memoSearchTokens(){ return memoQuery.trim().toLowerCase().split(/\s+/).
 function memoHaystack(m){
   return memoNorm([
     m.title || '', m.book || '', m.chapter || '', unitOf2(m.book),
-    m.verse || '', m.verse ? (m.verse + '절') : '', locLabel(m), m.note || ''
+    m.verse || '', m.verse ? (m.verse + '절') : '', locLabel(m), m.quote || '', m.note || ''
   ].join('  '));
 }
 function memoMatch(m, tokens){
@@ -1610,6 +1630,7 @@ function renderMemoList(){
   }
   list.innerHTML = sorted.map(m=>
     '<div class="mitem' + (m.id === memoEditId ? ' editing' : '') + '"><div class="mloc">' + memoHighlight(locLabel(m)) + '</div>' +
+    (m.quote ? '<div class="mquote">' + memoHighlight(m.quote) + '</div>' : '') +
     '<div class="mnote">' + memoHighlight(m.note) + '</div>' +
     '<div class="mmeta">' + new Date(m.ts).toLocaleDateString('ko-KR') + (m.edited ? ' · 수정됨 ' + new Date(m.edited).toLocaleDateString('ko-KR') : '') + '</div>' +
     '<div class="macts"><button class="view" data-id="' + escapeHtml(m.id) + '">본문 보기</button><button class="edit" data-id="' + escapeHtml(m.id) + '">✏️ 수정</button><button class="rep" data-id="' + escapeHtml(m.id) + '">📮 제보</button>' +
@@ -1627,14 +1648,19 @@ function openMemo(pre){
   const ch = (pre && pre.chapter) || currentChapter || 1;
   bookSel.value = book;
   fillMemoChapters(book, ch);
-  document.getElementById('memoVerse').value = '';
+  const verse = (pre && pre.verse) ? parseInt(pre.verse, 10) || '' : '';
+  document.getElementById('memoVerse').value = verse;
+  setMemoQuote((pre && pre.quote) || '');
   document.getElementById('memoPreview').textContent = '';
+  updateMemoPreview();
   renderMemoList();
   memoOpen = true;
   document.getElementById('memoOverlay').classList.add('show');
+  if(pre && (pre.quote || verse)){ try{ document.getElementById('memoNote').focus(); }catch(e){} }
 }
 function closeMemo(){
   endMemoEdit();
+  setMemoQuote('');
   memoOpen = false;
   document.getElementById('memoOverlay').classList.remove('show');
 }
@@ -1648,6 +1674,7 @@ function endMemoEdit(){
   document.getElementById('memoNote').value = '';
   document.getElementById('memoVerse').value = '';
   document.getElementById('memoPreview').textContent = '';
+  setMemoQuote('');
   renderMemoList();
 }
 function startMemoEdit(id){
@@ -1657,6 +1684,7 @@ function startMemoEdit(id){
   fillMemoChapters(m.book, m.chapter);
   document.getElementById('memoVerse').value = m.verse || '';
   document.getElementById('memoNote').value = m.note;
+  setMemoQuote(m.quote || '');
   document.getElementById('memoEditBar').style.display = 'block';
   document.getElementById('memoCancel').style.display = 'block';
   document.getElementById('memoAdd').textContent = '수정 저장';
@@ -1666,6 +1694,10 @@ function startMemoEdit(id){
   try{ document.getElementById('memoNote').focus(); }catch(e){}
 }
 document.getElementById('memoCancel').onclick = ()=>{ endMemoEdit(); toast('수정을 취소했어요.'); };
+document.getElementById('memoQuoteClear').onclick = ()=>{
+  setMemoQuote('');
+  try{ document.getElementById('memoNote').focus(); }catch(e){}
+};
 document.getElementById('memoOpenBtn').onclick = ()=> openMemo();
 document.getElementById('rmemo').onclick = ()=> openMemo({ book: currentBook, chapter: currentChapter });
 document.getElementById('memoClose').onclick = closeMemo;
@@ -1697,23 +1729,28 @@ document.getElementById('memoAdd').onclick = ()=>{
   const chapter = parseInt(document.getElementById('memoChapter').value);
   const verse = parseInt(document.getElementById('memoVerse').value) || null;
   const note = document.getElementById('memoNote').value.trim();
+  const quote = memoQuote.trim();
   if(!note){ toast('노트 내용을 적어주세요.'); return; }
   if(memoEditId){
     const em = memos.find(x=>x.id===memoEditId);
-    if(em){ em.book = book; em.chapter = chapter; em.verse = verse; em.note = note; em.edited = Date.now(); }
+    if(em){ em.book = book; em.chapter = chapter; em.verse = verse; em.note = note; em.edited = Date.now(); if(quote) em.quote = quote; else delete em.quote; }
     persistMemos();
     endMemoEdit();
     if(em) ensureMemoVisible(em);
+    if(hlSel.size) hlClearSel();
     toast('노트를 수정했어요.');
     return;
   }
   const created = { id: Date.now().toString(36) + Math.random().toString(36).slice(2,6), book, chapter, verse, note, ts: Date.now() };
+  if(quote) created.quote = quote;
   memos.push(created);
   persistMemos();
   document.getElementById('memoNote').value = '';
   document.getElementById('memoVerse').value = '';
   document.getElementById('memoPreview').textContent = '';
+  setMemoQuote('');
   ensureMemoVisible(created);
+  if(hlSel.size) hlClearSel();
   toast('노트를 남겼어요.');
 };
 document.getElementById('memoList').addEventListener('click', e=>{
@@ -1954,6 +1991,27 @@ function hlRef(){
   let r = hlCur.book + ' ' + hlCur.chapter + unit;
   if(v1 && v2) r += ' ' + (v1 === v2 ? v1 + '절' : v1 + '~' + v2 + '절');
   return r;
+}
+// 선택 범위에서 시작 절과 본문 어구만 뽑는다 (절 번호 토큰은 verse로, 본문만 quote로)
+function hlQuoteParts(){
+  if(!hlSel.size || !hlCur) return null;
+  const a = [...hlSel].sort((x,y)=>x-y), lo = a[0], hi = a[a.length-1];
+  const isVnum = i=> (i === hlLineStart[i]) && /^\d+$/.test(hlWords[i]);
+  const vw = hlWords[hlLineStart[lo]];
+  const verse = /^\d+$/.test(vw) ? parseInt(vw, 10) : null;
+  let out = '', prev = -1;
+  for(let i=lo; i<=hi; i++){
+    if(isVnum(i)) continue;                       // 절 번호는 quote에 넣지 않음
+    if(prev >= 0){
+      const g = (i === prev + 1 && hlGaps[prev]) ? hlGaps[prev].textContent : ' ';
+      out += g;
+    }
+    out += hlWords[i];
+    prev = i;
+  }
+  let quote = out.replace(/\s+/g, ' ').trim();
+  if(!quote) quote = a.map(i=>hlWords[i]).join(' ').replace(/\s+/g, ' ').trim();   // 절 번호만 선택한 경우
+  return { book: hlCur.book, chapter: hlCur.chapter, verse, quote };
 }
 async function copyToClipboard(text){
   try{ if(navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(text); return true; } }catch(e){}
@@ -2778,7 +2836,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-20 v9';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-21 v10';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
@@ -3562,6 +3620,12 @@ async function syncServerBible(force){
 setTimeout(()=>syncServerBible(false), 1800);
 
 // ---------- 본문에서 글을 선택해 직접 고쳐서 제보 ----------
+document.getElementById('hlmemo').onclick = ()=>{
+  if(!hlSel.size){ toast('메모를 남길 단어나 어절을 먼저 선택하세요.'); return; }
+  const p = hlQuoteParts();
+  if(!p) return;
+  openMemo(p);
+};
 document.getElementById('hlfix').onclick = ()=>{
   if(!hlSel.size){ toast('고칠 글을 먼저 선택하세요.'); return; }
   const a = [...hlSel].sort((x,y)=>x-y), last = a[a.length - 1];
