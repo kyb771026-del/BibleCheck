@@ -370,24 +370,87 @@ function weekNo(iso){
 }
 function weekLabel(iso){return '연중 '+weekNo(iso)+'주차';}
 var cur=null;
+/* ---------- 재적 자동 기본값(직전 주 값) ---------- */
+function isBlankVal(v){return v==null||String(v).trim()==='';}
+function recHasClassEnroll(r){
+  var cs=(r&&r.classes)||[];
+  for(var i=0;i<cs.length;i++)if(!isBlankVal(cs[i].rm)||!isBlankVal(cs[i].rf))return true;
+  return false;
+}
+function recHasEnroll(r){
+  if(!r)return false;
+  var tp=r.tp||{};
+  if(!isBlankVal(tp.tm)||!isBlankVal(tp.tf))return true;
+  return recHasClassEnroll(r);
+}
+/* iso보다 이전 날짜 중 가장 최근에 재적 인원이 입력된 기록(반별 재적 기록 우선) */
+function findPrevEnroll(iso){
+  var keys=Object.keys(db.records).filter(function(d){return d&&d<iso;}).sort();
+  var fb=null;
+  for(var i=keys.length-1;i>=0;i--){
+    var r=db.records[keys[i]];if(!r)continue;
+    if(recHasClassEnroll(r))return r;
+    if(!fb&&recHasEnroll(r))fb=r;
+  }
+  return fb;
+}
+function cloneRec(r){return JSON.parse(JSON.stringify(r));}
+/* JSON 저장·서버 전송에 섞이지 않는 내부 상태 플래그 */
+function hideFlag(o,k,v){try{Object.defineProperty(o,k,{value:v,writable:true,enumerable:false,configurable:true});}catch(e){o[k]=v;}}
+function markUserEdited(r){if(!r)return;hideFlag(r,'__af',false);hideFlag(r,'__dirty',true);}
+/* 직전 주의 반별·교사 재적을 기본값으로 채운다. 채웠으면 true를 반환 */
+function applyPrevEnroll(r,iso,isNew){
+  var cs=r.classes||[];
+  var allClassEmpty=cs.every(function(c){return isBlankVal(c.rm)&&isBlankVal(c.rf);});
+  if(!isNew&&!allClassEmpty)return false;   /* 이미 재적이 입력된 주는 건드리지 않는다 */
+  var prev=findPrevEnroll(iso);
+  if(!prev)return false;
+  var filled=false;
+  var pcs=prev.classes||[], byName={};
+  pcs.forEach(function(pc){var nm=String(pc&&pc.name||'').trim();if(nm&&!byName[nm])byName[nm]=pc;});
+  var matched={};
+  cs.forEach(function(c){var nm=String(c.name||'').trim();if(nm&&byName[nm])matched[pcs.indexOf(byName[nm])]=true;});
+  cs.forEach(function(c,i){
+    var nm=String(c.name||'').trim(), p=null;
+    if(nm&&byName[nm])p=byName[nm];            /* 반 이름 매칭 우선 */
+    else if(pcs[i]&&!matched[i])p=pcs[i];      /* 없으면 인덱스 매칭 */
+    if(!p)return;
+    if(isBlankVal(c.rm)&&!isBlankVal(p.rm)){c.rm=String(p.rm);filled=true;}
+    if(isBlankVal(c.rf)&&!isBlankVal(p.rf)){c.rf=String(p.rf);filled=true;}
+  });
+  var tp=r.tp||{}, ptp=prev.tp||{};
+  if(isBlankVal(tp.tm)&&isBlankVal(tp.tf)&&(!isBlankVal(ptp.tm)||!isBlankVal(ptp.tf))){
+    tp.tm=isBlankVal(ptp.tm)?'':String(ptp.tm);
+    tp.tf=isBlankVal(ptp.tf)?'':String(ptp.tf);
+    filled=true;
+  }
+  return filled;
+}
 function openDate(iso){
   if(cur&&hasContent(cur))persist();
-  var r=db.records[iso];
-  if(!r){r=newRec(iso);}
+  var existed=!!db.records[iso];
+  var r=existed?cloneRec(db.records[iso]):newRec(iso);
   /* make sure structure is complete (older data safety) */
   if(!r.s1)r.s1={};['leader','prayer','preacher','song','songLeader','scripture','sermonTitle'].forEach(function(k){if(typeof r.s1[k]!=='string')r.s1[k]='';});
   if(!r.tp)r.tp={};['tm','tf','pm','pf','note','o1','o2','o3'].forEach(function(k){if(typeof r.tp[k]!=='string')r.tp[k]='';});
   if(typeof r.lastVerse!=='string')r.lastVerse='';
-  (r.classes||[]).forEach(function(c){
+  if(!Array.isArray(r.classes)||!r.classes.length){
+    r.classes=db.classNames.map(function(nm){return {name:nm,rm:'',rf:'',am:'',af:'',xm:'',xf:'',verse:'',note:'',vauto:false};});
+  }
+  r.classes.forEach(function(c){
     ['name','rm','rf','am','af','xm','xf','verse'].forEach(function(k){if(typeof c[k]!=='string')c[k]=(c[k]==null?'':String(c[k]));});
     if(typeof c.note!=='string')c.note='';c.vauto=!!c.vauto;
   });
   cur=r;cur.date=iso;
+  hideFlag(cur,'__af',false);hideFlag(cur,'__dirty',false);
+  /* 새 주이거나 반별 재적이 모두 비어 있는 기존 기록이면 직전 주 재적을 기본값으로 자동 입력 */
+  if(applyPrevEnroll(cur,iso,!existed))cur.__af=true;
   fillAll();
   showRecMeta(iso);
 }
 function persist(){
   if(!cur)return;
+  if(cur.__af&&!cur.__dirty)return;   /* 자동 기본값만 채워진 상태(사용자 입력 없음)는 저장하지 않는다 */
   if(hasContent(cur)||db.records[cur.date]){db.records[cur.date]=cur;}
   saveDB();
   schedServerSave();
@@ -535,9 +598,10 @@ function normBullets(ta,inputType){
 /* ---------- events ---------- */
 document.addEventListener('input',function(e){
   var t=e.target;if(!cur)return;
-  DIRTY=true;CHANGE_SEQ++;
-  if(t.id==='recorder'){cur.recorder=t.value;db.recorder=t.value;schedPersist();return;}
   if(t.id==='date')return;
+  DIRTY=true;CHANGE_SEQ++;
+  markUserEdited(cur);   /* 사용자가 직접 입력·수정하면 자동 기본값 상태 해제 */
+  if(t.id==='recorder'){cur.recorder=t.value;db.recorder=t.value;schedPersist();return;}
   if(t.hasAttribute('data-k')){setPath(t.getAttribute('data-k'),t.value);schedPersist();return;}
   if(t.hasAttribute('data-ci')){
     var i=+t.getAttribute('data-ci'),f=t.getAttribute('data-f');
@@ -562,7 +626,7 @@ document.addEventListener('input',function(e){
 document.addEventListener('compositionend',function(e){
   var t=e.target;
   if(t&&t.hasAttribute&&t.hasAttribute('data-bullet')){
-    setTimeout(function(){normBullets(t,null);cur[t.getAttribute('data-bullet')]=t.value;fitTA(t);DIRTY=true;CHANGE_SEQ++;schedPersist();},0);
+    setTimeout(function(){normBullets(t,null);cur[t.getAttribute('data-bullet')]=t.value;fitTA(t);DIRTY=true;CHANGE_SEQ++;markUserEdited(cur);schedPersist();},0);
   }
 });
 document.addEventListener('focusin',function(e){
@@ -1196,17 +1260,19 @@ async function serverSave(){
   if(!SESSION||!cur)return;
   var date=cur.date;
   if(!date)return;
+  if(cur.__af&&!cur.__dirty)return;   /* 자동 기본값만 채워진 기록은 사용자 수정 전까지 서버에 올리지 않는다 */
   if(!hasContent(cur)&&!META[date])return;
   if(saving){pendingSave=true;return;}
   saving=true;
   syncSet('saving','서버에 저장하는 중…');
+  var rec=cur;
   var data=JSON.parse(JSON.stringify(cur));
   var ver=META[date]?META[date].version:0;
   var seq=CHANGE_SEQ;
   try{
     var r=await api('saveRecord',{token:SESSION.token,date:date,data:data,version:ver});
     if(r&&r.ok){
-      if(seq===CHANGE_SEQ)DIRTY=false;
+      if(seq===CHANGE_SEQ){DIRTY=false;hideFlag(rec,'__dirty',false);}
       META[date]={version:r.version,updated_at:r.updated_at,updated_by:r.updated_by};
       syncSet('ok','서버 저장됨 · '+(r.updated_by||SESSION.name)+' · '+(r.updated_at||''));
     }else if(r&&r.error==='conflict'){
@@ -1430,6 +1496,7 @@ async function saveNow(){
   if(!SESSION){toast('로그인이 필요해요');return;}
   if(!cur||!cur.date)return;
   if(!hasContent(cur)&&!META[cur.date]){toast('내용을 입력하면 저장돼요');return;}
+  markUserEdited(cur);   /* ☁️ 저장을 누르면 자동 채워진 재적도 함께 서버에 저장 */
   persist();
   clearTimeout(saveTimer);
   /* 자동 저장이 진행 중이면 끝날 때까지 잠시 기다린 뒤 저장 */
