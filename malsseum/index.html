@@ -1116,8 +1116,8 @@ window.addEventListener('popstate', ()=>{ readerPushed = false; if(readerOpen) c
 document.getElementById('rclose').onclick = ()=>{
   if(readerOpen){ closeReader(); if(readerPushed){ readerPushed = false; try{ history.back(); }catch(e){} } }
 };
-document.getElementById('rfu').onclick = ()=>{ fontSize=Math.min(fontSize+2,40); document.getElementById('rtxt').style.fontSize=fontSize+'px'; };
-document.getElementById('rfd').onclick = ()=>{ fontSize=Math.max(fontSize-2,12); document.getElementById('rtxt').style.fontSize=fontSize+'px'; };
+document.getElementById('rfu').onclick = ()=>{ fontSize=Math.min(fontSize+2,40); document.getElementById('rtxt').style.fontSize=fontSize+'px'; if(typeof applyMemoMarks === 'function') applyMemoMarks(); };
+document.getElementById('rfd').onclick = ()=>{ fontSize=Math.max(fontSize-2,12); document.getElementById('rtxt').style.fontSize=fontSize+'px'; if(typeof applyMemoMarks === 'function') applyMemoMarks(); };
 document.addEventListener('keydown', e=>{
   if(!readerOpen) return;
   if(e.key==='Escape' && typeof isVmemoPopOpen === 'function' && isVmemoPopOpen()){ closeVmemoPop(); return; }
@@ -1904,6 +1904,7 @@ function applyMemoMarks(){
   // 2) 절 메모 → 절 줄 끝에 📝 배지 (2개 이상이면 📝N)
   const byVerse = {};
   list.forEach(m=>{ if(m.verse){ const v = Number(m.verse); (byVerse[v] = byVerse[v] || []).push(m); } });
+  const placed = [];
   Object.keys(byVerse).forEach(vs=>{
     const v = Number(vs);
     const ln = hlLines.find(l => l.verse === v);
@@ -1917,6 +1918,14 @@ function applyMemoMarks(){
     b.title = lbl; b.setAttribute('aria-label', lbl);
     b.textContent = n > 1 ? '📝' + n : '📝';
     hlSpans[ln.end].after(b);
+    placed.push({ b, ln });
+  });
+  // 좁은 화면에서 배지가 혼자 다음 줄로 떨어지면 절 번호 옆으로 옮겨요 (줄바꿈 유지)
+  placed.forEach(({ b, ln })=>{
+    const wr = hlSpans[ln.end].getBoundingClientRect(), br = b.getBoundingClientRect();
+    if(wr.width && br.width && (br.top - wr.top) > Math.max(12, wr.height * 0.7)){
+      hlSpans[ln.start].after(b);
+    }
   });
   // 3) 장 전체 메모 → 본문 상단 배너
   const chMemos = list.filter(m => !m.verse);
@@ -2012,6 +2021,8 @@ document.getElementById('rtxt').addEventListener('click', e=>{
   e.preventDefault(); e.stopPropagation();
   if(hlCur) openVmemoPop(hlCur.book, hlCur.chapter, b.dataset.verse);
 });
+let vmemoResizeT;
+window.addEventListener('resize', ()=>{ clearTimeout(vmemoResizeT); vmemoResizeT = setTimeout(()=>{ try{ applyMemoMarks(); }catch(e){} }, 150); });
 
 // ---------- rainbow highlighter (어절 형광펜) ----------
 const HL_NAMES = ['빨강','주황','노랑','초록','파랑','남색','보라'];
