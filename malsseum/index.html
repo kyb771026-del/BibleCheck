@@ -445,6 +445,43 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   .mitem.editing{ outline:2px solid var(--gilt); }
   #rtxt .w.vmark:not([data-c]), #rtxt .g.vmark:not([data-c]){ background:var(--gilt-soft); color:#2B2521; }
   #rtxt .w.vmark[data-c], #rtxt .g.vmark[data-c]{ outline:2px solid var(--gilt); outline-offset:1px; }
+  /* ---------- 본문 메모 표시 (v11) ---------- */
+  :root{ --memo-mark:#9A6B1E; --memo-badge-bg:#F1E2BC; --memo-badge-ink:#5B3D10; --memo-badge-line:#C49A4A; }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){ --memo-mark:#E8C36E; --memo-badge-bg:#463A20; --memo-badge-ink:#F5E4BC; --memo-badge-line:#8C6E33; } }
+  :root[data-theme="dark"]{ --memo-mark:#E8C36E; --memo-badge-bg:#463A20; --memo-badge-ink:#F5E4BC; --memo-badge-line:#8C6E33; }
+  #rtxt .w.has-memo{ text-decoration: underline dotted var(--memo-mark); text-decoration-thickness: 2px; text-underline-offset: 2.5px; text-decoration-skip-ink: none; -webkit-text-decoration-skip-ink: none; }
+  #rtxt .vmemo-badge, .vmemo-chapter-btn{
+    display:inline-flex; align-items:center; justify-content:center; gap:1px;
+    border:1px solid var(--memo-badge-line); border-radius:999px; background:var(--memo-badge-bg); color:var(--memo-badge-ink);
+    font-family:'Noto Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif; font-weight:700; line-height:1; cursor:pointer;
+    white-space:nowrap; -webkit-user-select:none; user-select:none; vertical-align:middle; -webkit-tap-highlight-color:transparent;
+  }
+  #rtxt .vmemo-badge{ margin:0 0 0 3px; padding:0 5px; min-width:1.5em; height:1.5em; font-size:0.62em; letter-spacing:-0.02em; }
+  #rtxt .vmemo-badge:active, .vmemo-chapter-btn:active{ filter:brightness(0.96); }
+  #rtxt .vmemo-badge:focus-visible, .vmemo-chapter-btn:focus-visible, #vmemoPop button:focus-visible{ outline:2px solid var(--gilt); outline-offset:2px; }
+  #rmemoBanner{ display:none; margin:0 0 14px; }
+  #rmemoBanner.show{ display:flex; flex-wrap:wrap; gap:8px; }
+  .vmemo-chapter-btn{ padding:6px 12px; font-size:0.8rem; }
+  #vmemoPop{ position:fixed; inset:0; z-index:350; background:rgba(20,18,14,0.42); display:none; align-items:center; justify-content:center; padding:16px; }
+  #vmemoPop.show{ display:flex; }
+  #vmemoPop .vmp-card{ width:100%; max-width:420px; max-height:72vh; display:flex; flex-direction:column; background:var(--card); color:var(--ink); border:1px solid var(--line); border-radius:12px; box-shadow:var(--shadow); overflow:hidden; }
+  #vmemoPop .vmp-head{ display:flex; align-items:center; gap:8px; padding:11px 14px; border-bottom:1px solid var(--line); background:var(--paper-deep); }
+  #vmemoPop .vmp-title{ flex:1; min-width:0; font-family:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',serif; font-weight:700; color:var(--head); font-size:0.92rem; overflow-wrap:anywhere; }
+  #vmemoPop .vmp-close{ flex:none; width:30px; height:30px; border-radius:50%; border:1px solid var(--line); background:var(--card); color:var(--ink-soft); font-size:0.8rem; cursor:pointer; }
+  #vmemoPop .vmp-list{ flex:1; overflow-y:auto; padding:10px 12px; display:flex; flex-direction:column; gap:8px; -webkit-overflow-scrolling:touch; }
+  #vmemoPop .vmp-item{ border:1px solid var(--line); border-radius:8px; padding:10px 12px; background:var(--card); }
+  #vmemoPop .vmp-quote{ margin:0 0 6px; padding:4px 10px; border-left:3px solid var(--gilt-soft); background:var(--paper-deep); border-radius:0 6px 6px 0; font-family:'Noto Serif KR','AppleMyungjo','Nanum Myeongjo',serif; font-size:0.84rem; color:var(--ink-soft); white-space:pre-wrap; overflow-wrap:anywhere; }
+  #vmemoPop .vmp-note{ margin:4px 0; white-space:pre-wrap; font-size:0.9rem; line-height:1.6; overflow-wrap:anywhere; }
+  #vmemoPop .vmp-meta{ font-size:0.72rem; color:var(--ink-soft); }
+  #vmemoPop .vmp-acts{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  #vmemoPop .vmp-acts button{ padding:6px 12px; border-radius:14px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:0.78rem; cursor:pointer; }
+  #vmemoPop .vmp-acts button.del.confirm{ background:var(--danger); color:#fff; border-color:var(--danger); }
+  #vmemoPop .vmp-foot{ display:flex; justify-content:flex-end; gap:8px; padding:10px 12px; border-top:1px solid var(--line); background:var(--paper-deep); }
+  #vmemoPop .vmp-foot .btn{ padding:8px 14px; font-size:0.8rem; }
+  @media (max-width: 420px){
+    #vmemoPop{ padding:12px; }
+    #vmemoPop .vmp-card{ max-height:76vh; }
+  }
   html{ -webkit-text-size-adjust:100%; }
   @supports (-webkit-touch-callout:none){ input, select, textarea{ font-size:16px !important; } }   /* iOS: 입력칸을 눌렀을 때 화면이 확대되지 않게 */
   #iosTip{ display:none; align-items:flex-start; gap:10px; padding:10px 14px; background:var(--paper-deep); border-bottom:1px solid var(--line); font-size:0.8rem; line-height:1.55; color:var(--ink); }
@@ -772,6 +809,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   <div class="rbody" id="rbody">
     <h1 id="rh1"></h1>
     <div class="sub">말씀서고 · 개역개정 · 시작 어절과 끝 어절을 차례로 탭하거나, 길게 누른 채 끌어서 범위를 고르세요. 끝 어절을 다시 끌면 범위가 늘어나요. 색을 고르면 형광펜이 저장되고, 📝 메모로 선택한 어구에 메모를 남기거나 📋 복사로 선택한 문장을 복사하고 ✏️ 수정 제보로 오타를 직접 고쳐 보낼 수 있어요</div>
+    <div id="rmemoBanner" aria-live="polite"></div>
     <div id="rtxt"></div>
     <div class="rcheckwrap"><button class="btn" id="rcheck">✅ 읽음 체크하러 가기</button><button class="btn ghost" id="rcheckClose" title="읽기 창 닫기">닫기</button></div>
   </div>
@@ -782,6 +820,16 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   <div class="rnav">
     <button id="rprev"></button>
     <button id="rnext"></button>
+  </div>
+</div>
+<div id="vmemoPop" aria-hidden="true">
+  <div class="vmp-card" role="dialog" aria-modal="true" aria-labelledby="vmpTitle">
+    <div class="vmp-head">
+      <span class="vmp-title" id="vmpTitle"></span>
+      <button type="button" class="vmp-close" id="vmpClose" title="닫기" aria-label="닫기">✕</button>
+    </div>
+    <div class="vmp-list" id="vmpList"></div>
+    <div class="vmp-foot"><button type="button" class="btn small" id="vmpAdd">➕ 새 메모</button></div>
   </div>
 </div>
 <div id="memoOverlay">
@@ -1022,6 +1070,7 @@ function scrollToVerse(verse){
 }
 function openChapterPopup(book, chapter, verse){
   currentBook = book; currentChapter = chapter;
+  if(typeof closeVmemoPop === 'function') closeVmemoPop();
   renderBookList();
   const text = bible[book] && bible[book][chapter];
   const prev = adjacentChapter(book, chapter, -1);
@@ -1050,7 +1099,18 @@ function openChapterPopup(book, chapter, verse){
 }
 function closeReader(){
   readerOpen = false;
+  if(typeof closeVmemoPop === 'function') closeVmemoPop();
   document.getElementById('readerOverlay').classList.remove('show');
+}
+function refreshOpenReader(){
+  if(!readerOpen || !hlCur) return;
+  const b = hlCur.book, c = hlCur.chapter;
+  const text = bible[b] && bible[b][c];
+  if(typeof text !== 'string') return;
+  const rbody = document.getElementById('rbody');
+  const sc = rbody ? rbody.scrollTop : 0;
+  renderReaderText(b, c, text, b + ' ' + c + (b === '시편' ? '편' : '장'));
+  if(rbody) rbody.scrollTop = sc;
 }
 window.addEventListener('popstate', ()=>{ readerPushed = false; if(readerOpen) closeReader(); });
 document.getElementById('rclose').onclick = ()=>{
@@ -1060,6 +1120,7 @@ document.getElementById('rfu').onclick = ()=>{ fontSize=Math.min(fontSize+2,40);
 document.getElementById('rfd').onclick = ()=>{ fontSize=Math.max(fontSize-2,12); document.getElementById('rtxt').style.fontSize=fontSize+'px'; };
 document.addEventListener('keydown', e=>{
   if(!readerOpen) return;
+  if(e.key==='Escape' && typeof isVmemoPopOpen === 'function' && isVmemoPopOpen()){ closeVmemoPop(); return; }
   if(e.key==='ArrowLeft'){ const b=document.getElementById('rprev'); if(!b.disabled) b.click(); }
   if(e.key==='ArrowRight'){ const b=document.getElementById('rnext'); if(!b.disabled) b.click(); }
   if(e.key==='Escape') document.getElementById('rclose').click();
@@ -1473,6 +1534,8 @@ document.getElementById('importFile').onchange = async (e)=>{
     backfillReadLogs();          // 예전(누적 기록이 없던) 백업을 복원했을 때도 누적 기록이 생기게
     renderChallenge();
     renderBookList();
+    refreshOpenReader();
+    if(typeof applyMemoMarks === 'function') applyMemoMarks();
     toast(`${count}개 장을 가져왔습니다.`);
   }catch(err){
     toast('가져오기 실패: JSON 형식을 확인하세요.');
@@ -1520,6 +1583,8 @@ function persistMemos(){
   try{ localStorage.setItem('bibleAppMemos', JSON.stringify(memos)); }catch(e){}
   try{ idbPutKey('memos', JSON.parse(JSON.stringify(memos))).catch(()=>{}); }catch(e){}
   renderMemoBadge();
+  try{ applyMemoMarks(); }catch(e){}
+  try{ if(typeof refreshVmemoPopIfOpen === 'function') refreshVmemoPopIfOpen(); }catch(e){}
 }
 function mergeMemos(arr){
   let n = 0;
@@ -1782,11 +1847,177 @@ try{ const r = localStorage.getItem('bibleAppMemos'); if(r) memos = JSON.parse(r
 renderMemoBadge();
 try{ idbGetKey('memos').then(a=>{ mergeMemos(a); }).catch(()=>{}); }catch(e){}
 
+// ---------- 본문에 메모 표시 (v11): 선택 어구 밑줄 · 절 📝 배지 · 장 메모 배너 ----------
+let vmemoPopCtx = null;
+function memoUnit(book){ return book === '시편' ? '편' : '장'; }
+function memoNormWord(w){ return String(w == null ? '' : w).replace(/[\s.,;:!?()\[\]{}"'“”‘’·…—–\-]/g, ''); }
+function matchQuoteFrom(start, qw, norm){
+  const same = (a,b)=> norm ? (memoNormWord(a) === memoNormWord(b)) : (a === b);
+  let k = 0, j = start, last = -1;
+  while(k < qw.length && j < hlWords.length){
+    if(j === hlLineStart[j] && /^\d+$/.test(hlWords[j])){ j++; continue; }   // 절 번호는 인용 어구에 포함되지 않아요
+    if(same(hlWords[j], qw[k])){ last = j; k++; j++; }
+    else return -1;
+  }
+  return k === qw.length ? last : -1;
+}
+function findQuoteRange(m){
+  const qw = String(m.quote || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+  if(!qw.length) return null;
+  const v = m.verse ? Number(m.verse) : null;
+  let ln = null;
+  if(v) ln = hlLines.find(l => l.verse === v) || null;
+  const starts = (ln && ln.end >= ln.start) ? [ln.start] : [0];
+  for(const norm of [false, true]){
+    for(const st of starts){
+      for(let i=st; i<hlWords.length; i++){
+        if(i === hlLineStart[i] && /^\d+$/.test(hlWords[i])) continue;
+        const end = matchQuoteFrom(i, qw, norm);
+        if(end >= 0) return { from:i, to:end };
+        if(ln && st === ln.start && i >= ln.end) break;   // 절 메모는 그 절 안에서 먼저 찾아요
+      }
+    }
+  }
+  return null;
+}
+function applyMemoMarks(){
+  const txt = document.getElementById('rtxt');
+  if(!txt || !hlCur) return;
+  hlSpans.forEach(s=>s.classList.remove('has-memo'));
+  txt.querySelectorAll('.vmemo-badge').forEach(b=>b.remove());
+  const banner = document.getElementById('rmemoBanner');
+  if(banner){ banner.innerHTML = ''; banner.classList.remove('show'); }
+  if(!hlLines || !hlLines.length) return;
+  const book = hlCur.book, chapter = Number(hlCur.chapter);
+  const list = memos.filter(m => m.book === book && Number(m.chapter) === chapter);
+  if(!list.length) return;
+  // 1) 선택 어구 메모 → 일치하는 어절에 점선 밑줄
+  list.forEach(m=>{
+    if(!m.quote) return;
+    const r = findQuoteRange(m);
+    if(!r) return;
+    for(let i=r.from; i<=r.to; i++){
+      if(i === hlLineStart[i] && /^\d+$/.test(hlWords[i])) continue;
+      if(hlSpans[i]) hlSpans[i].classList.add('has-memo');
+    }
+  });
+  // 2) 절 메모 → 절 줄 끝에 📝 배지 (2개 이상이면 📝N)
+  const byVerse = {};
+  list.forEach(m=>{ if(m.verse){ const v = Number(m.verse); (byVerse[v] = byVerse[v] || []).push(m); } });
+  Object.keys(byVerse).forEach(vs=>{
+    const v = Number(vs);
+    const ln = hlLines.find(l => l.verse === v);
+    if(!ln || ln.end < ln.start || !hlSpans[ln.end]) return;
+    const n = byVerse[v].length;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'vmemo-badge';
+    b.dataset.verse = String(v);
+    const lbl = v + '절 메모 ' + n + '개 보기';
+    b.title = lbl; b.setAttribute('aria-label', lbl);
+    b.textContent = n > 1 ? '📝' + n : '📝';
+    hlSpans[ln.end].after(b);
+  });
+  // 3) 장 전체 메모 → 본문 상단 배너
+  const chMemos = list.filter(m => !m.verse);
+  if(chMemos.length && banner){
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'vmemo-chapter-btn';
+    const lbl = '이 장 전체 메모 ' + chMemos.length + '개 보기';
+    b.title = lbl; b.setAttribute('aria-label', lbl);
+    b.textContent = '📝 이 장 메모 ' + chMemos.length + '개';
+    banner.appendChild(b); banner.classList.add('show');
+  }
+}
+function vmemoPopEl(){ return document.getElementById('vmemoPop'); }
+function isVmemoPopOpen(){ const el = vmemoPopEl(); return !!(el && el.classList.contains('show')); }
+function vmemoList(){
+  if(!vmemoPopCtx) return [];
+  const c = vmemoPopCtx;
+  return memos.filter(m => m.book === c.book && Number(m.chapter) === Number(c.chapter) && (c.verse == null ? !m.verse : Number(m.verse) === Number(c.verse)))
+              .sort((a,b)=> (a.ts || 0) - (b.ts || 0));
+}
+function renderVmemoPop(){
+  if(!vmemoPopCtx) return;
+  const c = vmemoPopCtx;
+  document.getElementById('vmpTitle').textContent = c.book + ' ' + c.chapter + memoUnit(c.book) + (c.verse == null ? ' · 이 장 메모' : ' ' + c.verse + '절 메모');
+  const list = vmemoList();
+  const box = document.getElementById('vmpList');
+  if(!list.length){
+    box.innerHTML = '<div class="mempty">' + (c.verse == null ? '이 장에 남긴 메모가 없어요.' : '이 절에 남긴 메모가 없어요.') + '</div>';
+    return;
+  }
+  box.innerHTML = list.map(m =>
+    '<div class="vmp-item" data-id="' + escapeHtml(m.id) + '">' +
+      (m.quote ? '<div class="vmp-quote">“' + escapeHtml(m.quote) + '”</div>' : '') +
+      '<div class="vmp-note">' + escapeHtml(m.note) + '</div>' +
+      '<div class="vmp-meta">' + escapeHtml(locLabel(m)) + ' · ' + new Date(m.ts).toLocaleDateString('ko-KR') + (m.edited ? ' · 수정됨 ' + new Date(m.edited).toLocaleDateString('ko-KR') : '') + '</div>' +
+      '<div class="vmp-acts"><button type="button" class="edit" data-id="' + escapeHtml(m.id) + '">✏️ 수정</button><button type="button" class="del" data-id="' + escapeHtml(m.id) + '">🗑️ 삭제</button></div>' +
+    '</div>'
+  ).join('');
+}
+function openVmemoPop(book, chapter, verse){
+  vmemoPopCtx = { book: book, chapter: Number(chapter), verse: verse == null ? null : Number(verse) };
+  renderVmemoPop();
+  const el = vmemoPopEl();
+  if(el){ el.classList.add('show'); el.setAttribute('aria-hidden', 'false'); }
+}
+function closeVmemoPop(){
+  vmemoPopCtx = null;
+  const el = vmemoPopEl();
+  if(el){ el.classList.remove('show'); el.setAttribute('aria-hidden', 'true'); }
+}
+function refreshVmemoPopIfOpen(){
+  if(!isVmemoPopOpen() || !vmemoPopCtx) return;
+  if(!vmemoList().length) closeVmemoPop(); else renderVmemoPop();
+}
+document.getElementById('vmpClose').onclick = closeVmemoPop;
+document.getElementById('vmemoPop').addEventListener('click', e=>{ if(e.target === e.currentTarget) closeVmemoPop(); });
+document.getElementById('vmpList').addEventListener('click', e=>{
+  const btn = e.target.closest('button'); if(!btn) return;
+  e.stopPropagation();
+  const id = btn.dataset.id;
+  if(btn.classList.contains('edit')){
+    if(!vmemoPopCtx) return;
+    const c = vmemoPopCtx;
+    const m = memos.find(x=>x.id===id); if(!m) return;
+    closeVmemoPop();
+    openMemo({ book:c.book, chapter:c.chapter });
+    startMemoEdit(id);
+  } else if(btn.classList.contains('del')){
+    if(!btn.classList.contains('confirm')){
+      btn.classList.add('confirm'); btn.textContent = '한 번 더 누르면 삭제';
+      setTimeout(()=>{ if(btn.isConnected){ btn.classList.remove('confirm'); btn.textContent = '🗑️ 삭제'; } }, 3000);
+      return;
+    }
+    if(memoEditId === id) endMemoEdit();
+    memos = memos.filter(x=>x.id !== id);
+    persistMemos(); renderMemoList();
+    toast('노트를 삭제했어요.');
+  }
+});
+document.getElementById('vmpAdd').onclick = ()=>{
+  if(!vmemoPopCtx) return;
+  const c = vmemoPopCtx;
+  closeVmemoPop();
+  openMemo({ book:c.book, chapter:c.chapter, verse: c.verse == null ? '' : c.verse });
+};
+document.getElementById('rmemoBanner').addEventListener('click', e=>{
+  const b = e.target.closest ? e.target.closest('.vmemo-chapter-btn') : null; if(!b) return;
+  e.stopPropagation();
+  if(hlCur) openVmemoPop(hlCur.book, hlCur.chapter, null);
+});
+document.getElementById('rtxt').addEventListener('click', e=>{
+  const b = e.target.closest ? e.target.closest('.vmemo-badge') : null; if(!b) return;
+  e.preventDefault(); e.stopPropagation();
+  if(hlCur) openVmemoPop(hlCur.book, hlCur.chapter, b.dataset.verse);
+});
+
 // ---------- rainbow highlighter (어절 형광펜) ----------
 const HL_NAMES = ['빨강','주황','노랑','초록','파랑','남색','보라'];
 const HL_COLORS = ['#FF9393','#FFBB70','#FFE45E','#8EE0A0','#8CC4FF','#A3A8F5','#D2A6F4'];
 let hls = {};            // { book: { chapter: [ {i, w, c} ] } }  i=어절 순번, w=어절, c=색 번호
-let hlCur = null, hlWords = [], hlSpans = [], hlGaps = [], hlAnchor = null, hlLineStart = [];
+let hlCur = null, hlWords = [], hlSpans = [], hlGaps = [], hlAnchor = null, hlLineStart = [], hlLines = [];
 const hlSel = new Set();
 let hlHadSel = false, hlSuppressClick = false;
 try{ const r = localStorage.getItem('bibleAppHl'); if(r) hls = JSON.parse(r) || {}; }catch(e){}
@@ -1869,15 +2100,16 @@ function hlApplySaved(){
 function renderReaderText(book, chapter, text, label){
   const txt = document.getElementById('rtxt');
   updateReadCheckBtn(book, chapter);
-  hlCur = { book, chapter }; hlSel.clear(); hlAnchor = null; hlSpans = []; hlWords = []; hlGaps = []; hlLineStart = [];
+  hlCur = { book, chapter }; hlSel.clear(); hlAnchor = null; hlSpans = []; hlWords = []; hlGaps = []; hlLineStart = []; hlLines = [];
   txt.textContent = '';
-  if(!text){ txt.textContent = label + '은 아직 업로드되지 않았습니다.'; hlUpdateBar(); return; }
+  if(!text){ txt.textContent = label + '은 아직 업로드되지 않았습니다.'; hlUpdateBar(); applyMemoMarks(); return; }
   const frag = document.createDocumentFragment();
   let idx = 0;
   const lines = text.split('\n');
   lines.forEach((line, li)=>{
     const toks = line.split(/(\s+)/).filter(x=>x !== '');
     const lineFirst = idx;
+    let lineLast = lineFirst - 1;
     toks.forEach((tok, k)=>{
       if(/^\s+$/.test(tok)){
         if(k > 0 && k < toks.length - 1){
@@ -1888,13 +2120,16 @@ function renderReaderText(book, chapter, text, label){
       }
       const s = document.createElement('span');
       s.className = 'w'; s.dataset.i = idx; s.textContent = tok;
-      hlLineStart[idx] = lineFirst; hlWords.push(tok); hlSpans.push(s); frag.appendChild(s); idx++;
+      hlLineStart[idx] = lineFirst; hlWords.push(tok); hlSpans.push(s); frag.appendChild(s); lineLast = idx; idx++;
     });
+    const fw = (lineLast >= lineFirst) ? hlWords[lineFirst] : '';
+    hlLines.push({ start: lineFirst, end: lineLast, verse: /^\d+$/.test(fw) ? parseInt(fw, 10) : null });
     if(li < lines.length - 1) frag.appendChild(document.createTextNode('\n'));
   });
   txt.appendChild(frag);
   hlApplySaved();
   hlUpdateBar();
+  applyMemoMarks();
 }
 function hlPersistChapter(){
   const list = [];
@@ -2836,7 +3071,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-21 v10';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-21 v11';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
@@ -3598,6 +3833,7 @@ async function syncServerBible(force){
     }
     let data;
     try{ data = JSON.parse(all); }catch(e){ console.warn('서버 본문 형식이 올바르지 않아요.'); return; }
+    const curBefore = (readerOpen && hlCur && bible[hlCur.book]) ? bible[hlCur.book][hlCur.chapter] : undefined;
     let n = 0;
     BOOKS.forEach(([b])=>{
       const src = data[b];
@@ -3609,6 +3845,10 @@ async function syncServerBible(force){
     bibleServerVersion = meta.version; lsSet('bibleServerVersion', bibleServerVersion);
     saveToStorage();
     renderBookList();
+    if(readerOpen && hlCur){
+      const curAfter = bible[hlCur.book] && bible[hlCur.book][hlCur.chapter];
+      if(curAfter !== curBefore) refreshOpenReader(); else if(typeof applyMemoMarks === 'function') applyMemoMarks();
+    }
     try{ await syncPatches(); }catch(e){}
     toast('서버에 올라온 본문 ' + n.toLocaleString() + '장을 받았어요.');
   }catch(e){
@@ -3742,6 +3982,7 @@ try{ idbGet().then(d=>{
   const cur = bible; bible = d;
   Object.keys(cur).forEach(b=>{ if(!bible[b]) bible[b]={}; Object.keys(cur[b]).forEach(c=>{ if(bible[b][c]===undefined) bible[b][c]=cur[b][c]; }); });
   renderBookList();
+  refreshOpenReader();
 }).catch(()=>{}); }catch(e){}
 window.__onBack = function(){
   if(adLoginOpen){ closeAdLogin(); return true; }
@@ -3751,6 +3992,7 @@ window.__onBack = function(){
   if(qPopOpen){ closeQPop(); return true; }
   if(chModalOpen){ closeChModal(); return true; }
   if(document.body.classList.contains('mode-challenge')){ setMode('read'); return true; }
+  if(typeof isVmemoPopOpen === 'function' && isVmemoPopOpen()){ closeVmemoPop(); return true; }
   if(memoOpen){ closeMemo(); return true; }
   if(hlSel.size > 0){ hlClearSel(); return true; }
   if(readerOpen){ closeReader(); return true; }
