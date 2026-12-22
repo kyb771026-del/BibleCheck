@@ -331,12 +331,12 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   #rtxt .w[data-c="6"]{ background:#D2A6F4; }
   #rtxt .w.sel{ outline:2px solid var(--gilt); outline-offset:0; }
   #rtxt .w.sel:not([data-c]){ background:rgba(180,138,62,0.30); }
-  #hlbar{ display:none; flex-direction:column; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--line); background:var(--card); }
+  #hlbar{ display:none; flex-direction:column; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid var(--line); background:var(--card); -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
   #hlbar.show{ display:flex; }
   #hlbar .hlrow{ display:flex; align-items:center; gap:8px; justify-content:center; flex-wrap:wrap; }
-  #hlbar .sw{ width:34px; height:34px; border-radius:50%; border:2px solid rgba(0,0,0,0.18); cursor:pointer; padding:0; }
+  #hlbar .sw{ width:34px; height:34px; border-radius:50%; border:2px solid rgba(0,0,0,0.18); cursor:pointer; padding:0; touch-action:manipulation; }
   #hlbar .cnt{ font-size:0.78rem; color:var(--ink-soft); }
-  #hlbar .tool{ height:32px; padding:0 12px; border-radius:16px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:0.78rem; cursor:pointer; }
+  #hlbar .tool{ height:32px; padding:0 12px; border-radius:16px; border:1px solid var(--line); background:var(--card); color:var(--ink); font-size:0.78rem; cursor:pointer; touch-action:manipulation; }
   #hlbar .tool#hlfix, #hlbar .tool#hlmemo{ border-color:var(--gilt); background:var(--gilt-soft); color:#2B2521; font-weight:700; }
   @media (max-width: 420px){ #hlbar{ padding-left:10px; padding-right:10px; } #hlbar .hlrow{ gap:6px; } #hlbar .tool{ padding:0 10px; } }
   #rtxt{ -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
@@ -2031,6 +2031,10 @@ let hls = {};            // { book: { chapter: [ {i, w, c} ] } }  i=어절 순�
 let hlCur = null, hlWords = [], hlSpans = [], hlGaps = [], hlAnchor = null, hlLineStart = [], hlLines = [];
 const hlSel = new Set();
 let hlHadSel = false, hlSuppressClick = false;
+// v15: 길게 누른 직후 #hlbar가 손가락 아래에 뜨며 생기는 '유령 클릭'과 팝업 버튼 연속 클릭(더블 탭)을 막는 잠금
+const HLBAR_GUARD_MS = 450, HLBAR_COOLDOWN_MS = 400;
+let hlBarGuardUntil = 0, hlBarLockUntil = 0;
+function hlBarArmGuard(ms){ hlBarGuardUntil = Math.max(hlBarGuardUntil, Date.now() + (ms || HLBAR_GUARD_MS)); }
 try{ const r = localStorage.getItem('bibleAppHl'); if(r) hls = JSON.parse(r) || {}; }catch(e){}
 function hlCount(){ return Object.keys(hls).reduce((s,b)=>s+Object.keys(hls[b]).length, 0); }
 function persistHl(){
@@ -2086,8 +2090,39 @@ function hlMark(){
 }
 function hlUpdateBar(){
   hlMark();
-  document.getElementById('hlbar').classList.toggle('show', hlSel.size > 0);
+  const bar = document.getElementById('hlbar');
+  const wasShow = bar.classList.contains('show');
+  const show = hlSel.size > 0;
+  bar.classList.toggle('show', show);
   document.getElementById('hlcnt').textContent = hlSel.size + '어절 선택';
+  if(show && !wasShow){
+    hlBarArmGuard();                                   // v15: 팝업이 뜬 직후 닿는 클릭은 무시
+    requestAnimationFrame(()=>{ try{ hlRevealSel(); }catch(e){} });
+  }
+}
+// v15: 화면 아래쪽 어절을 골라 팝업이 뜨면 읽기 영역이 줄어들며 고른 어절이 가려진다 → 가리지 않게 최소한만 스크롤
+function hlRevealSel(){
+  if(!readerOpen || !hlSel.size || !hlSpans.length) return;
+  const body = document.getElementById('rbody');
+  if(!body) return;
+  const br = body.getBoundingClientRect();
+  const idxs = [...hlSel].sort((a,b)=>a-b);
+  const first = hlSpans[idxs[0]], last = hlSpans[idxs[idxs.length-1]];
+  if(!first || !last) return;
+  const pad = 14, avail = br.height - pad * 2;
+  const ft = first.getBoundingClientRect().top, lb = last.getBoundingClientRect().bottom;
+  let dy = 0;
+  if(lb - ft <= avail){
+    if(lb > br.bottom - pad) dy = lb - (br.bottom - pad);
+    else if(ft < br.top + pad) dy = ft - (br.top + pad);
+  }else{
+    const anchor = (hlAnchor !== null && hlSel.has(hlAnchor)) ? hlAnchor : idxs[0];
+    const moving = (anchor === idxs[0]) ? last : first;     // 끌고 있는 쪽 끝
+    const r = moving.getBoundingClientRect();
+    if(r.bottom > br.bottom - pad) dy = r.bottom - (br.bottom - pad);
+    else if(r.top < br.top + pad) dy = r.top - (br.top + pad);
+  }
+  if(dy) body.scrollTop += dy;
 }
 function hlSelectedCount(){ return hlSel.size; }
 function hlClearSel(){
@@ -2215,6 +2250,21 @@ document.addEventListener('selectionchange', ()=>{ clearTimeout(hlTimer); hlTime
   document.getElementById('hlerase').onclick = hlErase;
   document.getElementById('hlclear').onclick = hlClearSel;
 })();
+// v15: #hlbar 버튼 공통 잠금 — 캡처 단계에서 먼저 확인해 가드 시간/연속 클릭이면 버튼 동작 자체를 막는다
+(function(){
+  const bar = document.getElementById('hlbar');
+  if(!bar) return;
+  bar.addEventListener('click', e=>{
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if(!btn) return;
+    const now = Date.now();
+    if(now < hlBarGuardUntil || now < hlBarLockUntil){
+      e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+      return;
+    }
+    hlBarLockUntil = now + HLBAR_COOLDOWN_MS;
+  }, true);
+})();
 try{ idbGetKey('hl').then(o=>{ mergeHl(o); }).catch(()=>{}); }catch(e){}
 
 // ---------- 선택한 문장 복사 ----------
@@ -2315,6 +2365,7 @@ document.getElementById('copySelAll').onclick = ()=>{ const ta = document.getEle
   function activate(){
     if(!st || st.active) return;
     st.active = true; hlSuppressClick = true;
+    hlBarArmGuard();                                    // v15: 팝업이 손가락 아래에 뜨는 순간부터 클릭 차단
     try{ if(navigator.vibrate) navigator.vibrate(15); }catch(e){}
     setRange(st.anchor, st.cur);
   }
@@ -2345,7 +2396,7 @@ document.getElementById('copySelAll').onclick = ()=>{ const ta = document.getEle
     clearTimeout(st.timer);
     const was = st.active;
     st = null;
-    if(was) setTimeout(()=>{ hlSuppressClick = false; }, 450);
+    if(was){ hlBarArmGuard(); setTimeout(()=>{ hlSuppressClick = false; }, 450); }   // v15: 손을 뗀 직후 유령 클릭 차단
   }
   // touch: long-press, then drag
   txt.addEventListener('touchstart', e=>{
@@ -3082,7 +3133,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-23 v14';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-23 v15';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
