@@ -304,6 +304,7 @@ var DEFAULT_CLASSES=['7세반','6세반','5세반','4세반','3세이하반','�
 var NEW_YEAR_FROM='2027-01-01';
 var CLASSES_2027=['믿음반','소망반','사랑반'];
 var ENROLL_2027={'믿음반':{rm:'1',rf:'1'},'소망반':{rm:'1',rf:'1'},'사랑반':{rm:'0',rf:'4'}};
+/* 2027년부터 반별 표는 사랑반 아래 빈칸 한 줄을 더 둔다(새 반·추가 인원을 수기로 적을 수 있게) */
 var KEY='kids_minutes_v1';
 var BACKEND_URL='https://script.google.com/macros/s/AKfycbxIxcrjfxHzvNcxZbr7QXmLZpkfq2OKDdL-W4HWldCtwpr3dvEgTQVsaMjXk8ZCRILAng/exec';   /* 배포된 Apps Script 웹 앱 주소(…/exec) */
 var LS_TOKEN='kids_minutes_token_v2';
@@ -346,6 +347,19 @@ function legacyClassNames(){
 }
 function classNamesFor(iso){return isNewYear(iso)?CLASSES_2027.slice():legacyClassNames();}
 function classRow(name){return {name:name,rm:'',rf:'',am:'',af:'',xm:'',xf:'',verse:'',note:'',vauto:false};}
+function isBlankClassRow(c){
+  if(!c)return true;
+  if(String(c.name||'').trim())return false;
+  var ks=['rm','rf','am','af','xm','xf','verse','note'];
+  for(var i=0;i<ks.length;i++)if(String(c[ks[i]]==null?'':c[ks[i]]).trim())return false;
+  return true;
+}
+/* 2027년 반별 표: 사랑반 아래 빈칸 한 줄을 항상 둔다 */
+function ensureNewYearBlankRow(r){
+  var cs=(r&&r.classes)||[];
+  if(!cs.length||!isBlankClassRow(cs[cs.length-1]))cs.push(classRow(''));
+  return r;
+}
 function newRec(date){
   return {date:date,recorder:db.recorder||'',
     s1:{leader:'',prayer:'',preacher:'',song:'',songLeader:'',scripture:'',sermonTitle:''},
@@ -475,6 +489,7 @@ function openDate(iso){
     ['name','rm','rf','am','af','xm','xf','verse'].forEach(function(k){if(typeof c[k]!=='string')c[k]=(c[k]==null?'':String(c[k]));});
     if(typeof c.note!=='string')c.note='';c.vauto=!!c.vauto;
   });
+  if(isNewYear(iso))ensureNewYearBlankRow(r);
   cur=r;cur.date=iso;
   hideFlag(cur,'__af',false);hideFlag(cur,'__dirty',false);
   /* 새 주이거나 반별 재적이 모두 비어 있는 기존 기록이면 직전 주 재적을 기본값으로 자동 입력 */
@@ -581,7 +596,13 @@ function recalc(){
   var ot=n(tp.o1)+n(tp.o2)+n(tp.o3),oa=tp.o1!==''||tp.o2!==''||tp.o3!=='';
   $('offT').textContent=oa?money(ot)+' 원':'';
 }
-function fitTA(ta){ta.style.height='auto';ta.style.height=Math.max(ta.scrollHeight,ta.id?110:90)+'px';}
+function fitTA(ta){
+  ta.style.height='auto';
+  var lh=parseFloat(getComputedStyle(ta).lineHeight)||26;
+  /* 광고칸은 내용 아래로 수기로 더 적을 빈 2줄 여백을 남긴다 */
+  var extra=ta.id==='notice'?Math.ceil(lh*2):0;
+  ta.style.height=(Math.max(ta.scrollHeight,ta.id?110:90)+extra)+'px';
+}
 
 function fillAll(){
   if(cur&&cur.classes&&attRows!==cur.classes.length)buildAtt(cur.classes.length);   /* 반 수가 다르면 표를 다시 그린다 */
@@ -744,7 +765,7 @@ window.handleBack=function(){
 };
 
 /* ================= PDF ================= */
-var PW=1240,PH=1754,MX=90,BW=PW-2*MX,TOP=160,BOTTOM=PH-90;
+var PW=1240,PH=1754,MX=90,BW=PW-2*MX,TOP=160,BOTTOM=PH-64;
 var FONT='"Noto Sans KR","Noto Sans CJK KR","Malgun Gothic","Apple SD Gothic Neo","Nanum Gothic",sans-serif';
 
 function drawPages(rec,blank,single){
@@ -955,12 +976,14 @@ function drawPages(rec,blank,single){
   y=y0+HH;hl();
 
   /* section 4 */
-  function textArea(text,minH){
+  function textArea(text,minH,extraLines){
+    extraLines=extraLines||0;
     var items=String(text||'').split('\n').map(function(s){return s.replace(/^\u25CB\s?/,'').trim();}).filter(function(s){return s;});
     var size=27,step=42,pad=16;
     setFont(size,false);var bw=c.measureText(BUL+' ').width;
     if(!items.length){
-      ensure(minH);
+      var totalMin=minH+extraLines*step;
+      ensure(totalMin);
       if(blank){
         var rows=Math.floor((minH-2*pad)/step);
         for(var k=0;k<rows;k++){
@@ -970,7 +993,7 @@ function drawPages(rec,blank,single){
           line(MX+18+bw,ly+14,MX+BW-18,ly+14,1,'#bbb');
         }
       }
-      y+=minH;hl();return;
+      y+=totalMin;hl();return;
     }
     var lines=[];
     items.forEach(function(it){
@@ -986,6 +1009,8 @@ function drawPages(rec,blank,single){
       y+=step;
     });
     y+=pad;
+    /* 아래로 수기로 더 적을 빈 줄(광고 2줄) */
+    for(var ex=0;ex<extraLines;ex++){if(y+step>BOT)break;y+=step;}
     if(y-areaTop<minH)y=areaTop+minH;
     hl();
   }
@@ -994,7 +1019,7 @@ function drawPages(rec,blank,single){
   bar('특별활동');
   textArea(rec.special,areaMin);
   bar('광고');
-  textArea(rec.notice,areaMin);
+  textArea(rec.notice,areaMin,blank?0:2);
 
   closePage();
   if(single){drawPages.endY=y+50;return pages;}
@@ -1002,7 +1027,7 @@ function drawPages(rec,blank,single){
   if(pages.length>1){
     pages.forEach(function(p,i){
       var g=p.getContext('2d');g.fillStyle='#555';g.font='24px '+FONT;g.textAlign='center';g.textBaseline='middle';
-      g.fillText((i+1)+' / '+pages.length,PW/2,PH-60);
+      g.fillText((i+1)+' / '+pages.length,PW/2,PH-40);
     });
   }
   return pages;
@@ -1337,14 +1362,14 @@ async function handleConflict(srec,date){
     schedServerSave();
   }else if(srec.data){
     db.records[date]=srec.data;saveDB();
-    if(cur&&cur.date===date){cur=srec.data;fillAll();}
+    if(cur&&cur.date===date){cur=srec.data;if(isNewYear(date))ensureNewYearBlankRow(cur);fillAll();}
     showRecMeta(date);
     toast('최신 내용을 불러왔어요');
   }
 }
 function serverDelete(d){
   delete db.records[d];delete META[d];saveDB();
-  if(cur&&cur.date===d){cur=newRec(d);fillAll();}
+  if(cur&&cur.date===d){cur=newRec(d);if(isNewYear(d))ensureNewYearBlankRow(cur);fillAll();}
   if(!SESSION)return;
   syncSet('saving','삭제하는 중…');
   api('deleteRecord',{token:SESSION.token,date:d}).then(function(r){
