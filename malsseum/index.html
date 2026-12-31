@@ -3133,7 +3133,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2026-12-27 v16';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2026-12-31 v17';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
@@ -3225,23 +3225,53 @@ function localApi(action, d){
   if(action === 'adminDelete'){ db.reports.splice(db.reports.indexOf(r), 1); save(); return res({ ok:true }); }
   return res({ ok:false, error:'bad_request' });
 }
-async function api(action, data){
-  const payload = Object.assign({ action:action }, data || {});
-  if(!BACKEND_URL) return localApi(action, payload);
-  const ctl = new AbortController(); const timer = setTimeout(()=>ctl.abort(), 20000);
+// v17: 서버 통신 — 응답 종류별 오류 구분(timeout/network/bad_response) + 일시 오류 자동 재시도
+// Apps Script(/exec)는 POST → 302(script.googleusercontent.com) → 200 JSON 순서로 응답합니다.
+// 구글이 가끔 HTML 오류·점검 페이지(429/5xx)를 돌려주거나 휴대폰 네트워크가 잠깐 끊기면
+// 예전에는 res.json()이 그냥 던져져 모두 '서버에 연결할 수 없어요'로만 보였습니다.
+function apiSleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
+function apiErr(kind, extra){
+  const e = new Error(kind); e.kind = kind;
+  if(extra) Object.keys(extra).forEach(function(k){ e[k] = extra[k]; });
+  return e;
+}
+async function apiOnce(payload, timeoutMs){
+  const ctl = new AbortController(); const timer = setTimeout(function(){ ctl.abort(); }, timeoutMs);
   try{
-    const res = await fetch(BACKEND_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(payload), signal:ctl.signal });
-    return await res.json();
+    let res;
+    try{
+      res = await fetch(BACKEND_URL, { method:'POST', cache:'no-store', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(payload), signal:ctl.signal });
+    }catch(err){ throw ctl.signal.aborted ? apiErr('timeout') : apiErr('network'); }
+    let text = '';
+    try{ text = await res.text(); }
+    catch(err){ throw ctl.signal.aborted ? apiErr('timeout') : apiErr('network'); }
+    let data = null;
+    try{ data = JSON.parse(text); }catch(err){ data = null; }
+    if(!data || typeof data !== 'object' || Array.isArray(data)) throw apiErr('bad_response', { status:res.status, html:/^\s*</.test(text) });
+    return data;
   } finally { clearTimeout(timer); }
 }
-async function apiLong(action, data){   // 본문 청크처럼 오래 걸리는 요청용 (최대 2분)
+function apiTransient(e){ return !!(e && (e.kind === 'timeout' || e.kind === 'network' || e.kind === 'bad_response')); }
+async function api(action, data, opts){
   const payload = Object.assign({ action:action }, data || {});
   if(!BACKEND_URL) return localApi(action, payload);
-  const ctl = new AbortController(); const timer = setTimeout(()=>ctl.abort(), 120000);
-  try{
-    const res = await fetch(BACKEND_URL, { method:'POST', headers:{ 'Content-Type':'text/plain;charset=utf-8' }, body:JSON.stringify(payload), signal:ctl.signal });
-    return await res.json();
-  } finally { clearTimeout(timer); }
+  const o = opts || {}, tries = o.tries || 2, timeout = o.timeout || 25000;
+  let lastErr = null;
+  for(let i=0; i<tries; i++){
+    try{
+      const r = await apiOnce(payload, timeout);
+      if(r && r.ok === false && r.error === 'server_error' && i < tries - 1){ await apiSleep(800 * (i + 1)); continue; }   // 서버가 잠시 바쁜 응답 → 한 번 더
+      return r;
+    }catch(e){
+      lastErr = e;
+      if(!apiTransient(e) || i === tries - 1) throw e;
+      await apiSleep(800 * (i + 1));
+    }
+  }
+  throw lastErr;
+}
+async function apiLong(action, data){   // 본문 청크처럼 오래 걸리는 요청용 (최대 2분)
+  return api(action, data, { tries:2, timeout:120000 });
 }
 function modeNote(){ return BACKEND_URL ? '' : '⚠️ 시험 모드: 서버가 연결되지 않아 제보가 이 기기에만 저장돼요. 설치 방법대로 서버를 연결하면 여러 사람이 함께 쓸 수 있어요.'; }
 
@@ -3320,20 +3350,49 @@ function openReport(pre){
   document.getElementById('rpMode').textContent = modeNote();
   updateRpPreview(); renderMyReports();
   rpOpen = true; document.getElementById('rpOverlay').classList.add('show');
-  syncMine(true); syncSuggest(true);
+  // 서버 요청은 한 번에 하나씩 보내 다른 요청(제보 보내기)이 뒤에서 기다리지 않게 합니다.
+  (async function(){ try{ await syncMine(true); }catch(e){} try{ await syncSuggest(true); }catch(e){} })();
 }
 function closeReport(){ rpOpen = false; document.getElementById('rpOverlay').classList.remove('show'); }
+let reportSending = false;
 async function submitReport(){
+  if(reportSending) return;   // 보내는 중(자동 재시도 포함)에는 다시 눌러도 중복 전송하지 않습니다
   const d = { deviceId:me.id, nick:document.getElementById('rpNick').value.trim().slice(0,12), book:document.getElementById('rpBook').value,
               chapter:parseInt(document.getElementById('rpChapter').value, 10), verse:parseInt(document.getElementById('rpVerse').value, 10) || null,
               wrong:document.getElementById('rpWrong').value.trim(), right:document.getElementById('rpRight').value.trim(), note:document.getElementById('rpNote').value.trim() };
   const v = validateReport(d);
   if(v){ toast(errMsg(v)); return; }
   const btn = document.getElementById('rpSend');
-  btn.disabled = true; btn.textContent = '보내는 중…';
+  reportSending = true; btn.disabled = true;
+  const MAX_TRY = 3, TIMEOUT_MS = 45000;   // v17: 응답 대기 45초 × 최대 3회(최초 1회 + 자동 재시도 2회)
+  let r = null, failKind = '', landedBefore = false;
   try{
-    const r = await api('submit', d);
-    if(!r || !r.ok){ toast(errMsg(r && r.error)); return; }   // 실패: 팝업을 닫지 않고 입력 내용을 그대로 둔다
+    for(let tried = 1; tried <= MAX_TRY; tried++){
+      btn.textContent = tried === 1 ? '보내는 중…' : ('다시 보내는 중… (' + tried + '/' + MAX_TRY + ')');
+      const payload = Object.assign({ action:'submit' }, d);
+      try{
+        r = BACKEND_URL ? await apiOnce(payload, TIMEOUT_MS) : await localApi('submit', payload);
+      }catch(e){
+        r = null; landedBefore = true;   // 앞 요청이 서버에는 닿았는데 응답만 못 받았을 수 있는 상태
+        failKind = ((e && e.kind) || 'network') + (e && e.status ? ' ' + e.status : '');
+        if(tried < MAX_TRY) await apiSleep(1200 * tried);
+        continue;
+      }
+      if(r && r.ok) break;
+      // 첫 요청이 응답을 못 받은 뒤 같은 내용이 이미 접수돼 있다면(서버 중복 검사) 앞 요청이 성공한 것 → 성공으로 처리
+      if(r && r.error === 'duplicate' && landedBefore){ r = { ok:true }; break; }
+      // 서버가 잠시 바쁘다며(잠금 대기 초과 등) 돌려준 경우 → 자동 재시도(마지막 시도면 원인 안내)
+      if(r && r.error === 'server_error'){ failKind = 'server_error'; if(tried < MAX_TRY){ await apiSleep(1200 * tried); continue; } r = null; break; }
+      toast(errMsg(r && r.error)); return;   // 실패: 팝업을 닫지 않고 입력 내용을 그대로 둔다
+    }
+    if(!r || !r.ok){
+      const why = failKind.indexOf('timeout') === 0 ? '응답 시간 초과'
+                : failKind.indexOf('bad_response') === 0 ? '서버가 잠시 정상 응답을 보내지 못함 · HTTP ' + (failKind.split(' ')[1] || '?')
+                : failKind === 'server_error' ? '서버가 잠시 바쁨'
+                : '인터넷 연결이 잠시 끊김';
+      toast('서버에 연결할 수 없어요(' + why + '). 입력한 내용은 그대로 두었어요. 잠시 뒤 다시 눌러주세요.');
+      return;
+    }
     me.nick = d.nick; saveMe();
     ['rpWrong','rpRight','rpNote','rpVerse'].forEach(id=>{ document.getElementById(id).value = ''; });
     document.getElementById('rpPreview').textContent = '';
@@ -3341,8 +3400,7 @@ async function submitReport(){
     closeReport();
     if(typeof hlClearSel === 'function') hlClearSel();   // 본문에 남은 어절 선택·하단 선택 바 정리
     toast('제보를 보냈어요. 관리자가 확인하면 알려드려요.');
-  }catch(e){ toast('서버에 연결할 수 없어요. 입력한 내용은 그대로 두었어요. 잠시 뒤 다시 눌러주세요.'); return; }
-  finally{ btn.disabled = false; btn.textContent = '📮 제보 보내기'; }
+  } finally { reportSending = false; btn.disabled = false; btn.textContent = '📮 제보 보내기'; }
   try{ await syncMine(true); }catch(e){}
 }
 
@@ -3871,8 +3929,11 @@ async function syncPatches(){
 }
 applyPatches(true);
 setTimeout(syncPatches, 600);
-setInterval(()=>{ if(!document.hidden){ syncPatches(); syncMine(true); syncServerBible(false); } }, 120000);   // 열어 둔 동안 2분마다 새 소식 확인(앱을 다시 열 때도 확인)
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden){ syncPatches(); syncMine(true); syncServerBible(false); } });
+function syncQuiet(){   // v17: 배경 동기화는 한 번에 하나씩 보내 서버 잠금을 오래 붙잡지 않게 합니다
+  (async function(){ try{ await syncPatches(); }catch(e){} try{ await syncMine(true); }catch(e){} try{ await syncServerBible(false); }catch(e){} })();
+}
+setInterval(()=>{ if(!document.hidden) syncQuiet(); }, 120000);   // 열어 둔 동안 2분마다 새 소식 확인(앱을 다시 열 때도 확인)
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) syncQuiet(); });
 
 // ---------- 모든 방문자: 서버에 반영된 본문 자동으로 받아 오기 ----------
 // 관리자가 [본문 관리]에서 본문을 올리면 bibleVersion 이 바뀌므로, 각자 브라우저는
