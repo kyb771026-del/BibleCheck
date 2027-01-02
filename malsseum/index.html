@@ -489,6 +489,7 @@ https://github.com/nodeca/pako/blob/main/LICENSE
   #iosTip span{ flex:1; }
   #iosTip button{ border:1px solid var(--line); background:var(--card); color:var(--ink); border-radius:14px; padding:4px 10px; font-size:0.75rem; cursor:pointer; flex:none; }
   .mform input[type=text]{ padding:9px 8px; border:1px solid var(--line); border-radius:6px; font-size:0.9rem; font-family:inherit; width:100%; }
+  #rpWrong:disabled{ opacity:0.8; background:var(--paper-deep); color:var(--ink); -webkit-text-fill-color:var(--ink); border-style:dashed; cursor:not-allowed; }
   #rpOverlay, #adOverlay{ position:fixed; inset:0; z-index:420; background:var(--paper); display:none; flex-direction:column; }
   #rpOverlay.show, #adOverlay.show{ display:flex; }
   #rpOverlay .rbar, #adOverlay .rbar{ background:linear-gradient(180deg, var(--leather) 0%, var(--leather-deep) 100%); border-bottom:3px solid var(--gilt); padding: calc(10px + var(--sat)) 14px 10px; display:flex; align-items:center; gap:10px; color:#F3ECD9; }
@@ -3159,7 +3160,7 @@ try{ idbGetKey('quest').then(o=>{ mergeQuest(o); }).catch(()=>{}); }catch(e){}
 })();
 
 // ---------- 오타 제보 · 관리자 ----------
-const SITE_VERSION = '2027-01-02 v18';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
+const SITE_VERSION = '2027-01-02 v19';   // 사이트 파일을 새로 바꿨을 때 관리자 화면에서 버전으로 확인할 수 있어요
 const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbxizHTgqwmuYS1YMqyx36pMEgkcJivG_qxFkUq0wxVPM0YyUaH6htxY_oTAjg0UeeKz/exec';   // ← 서버(Google Apps Script 웹 앱) 주소(…/exec)를 따옴표 안에 넣으면 여러 사람이 함께 쓰는 "서버 모드"가 됩니다
 const ERR = {
   bad_device:'기기 정보가 올바르지 않아요.', nick_required:'닉네임을 입력하세요.', bad_book:'책을 확인하세요.', bad_chapter:'장 번호를 확인하세요.', bad_verse:'절 번호를 확인하세요.',
@@ -3369,7 +3370,13 @@ function openReport(pre){
   const ch = (pre && pre.chapter) || currentChapter || 1;
   bs.value = book; fillRpChapters(book, ch);
   document.getElementById('rpVerse').value = (pre && pre.verse) || '';
-  document.getElementById('rpWrong').value = (pre && pre.wrong) || '';
+  // v19: 본문에서 선택해 들어온 원문은 수정할 수 없게 잠근다 (일반 오타 제보에서는 편집 가능)
+  const lockWrong = !!(pre && pre.wrong);
+  const rpWrongEl = document.getElementById('rpWrong');
+  rpWrongEl.value = (pre && pre.wrong) || '';
+  rpWrongEl.disabled = lockWrong;
+  rpWrongEl.readOnly = lockWrong;
+  rpWrongEl.title = lockWrong ? '본문에서 선택한 원문은 수정할 수 없어요.' : '';
   document.getElementById('rpRight').value = (pre && pre.right) || '';
   document.getElementById('rpNick').value = me.nick || '';
   if(pre && pre.note !== undefined) document.getElementById('rpNote').value = pre.note;
@@ -3421,6 +3428,7 @@ async function submitReport(){
     }
     me.nick = d.nick; saveMe();
     ['rpWrong','rpRight','rpNote','rpVerse'].forEach(id=>{ document.getElementById(id).value = ''; });
+    const rwReset = document.getElementById('rpWrong'); rwReset.disabled = false; rwReset.readOnly = false; rwReset.title = '';
     document.getElementById('rpPreview').textContent = '';
     // v16: 전송 성공 시 제보 팝업만 닫고 보던 본문으로 돌아간다 (본문 읽기 창은 그대로)
     closeReport();
